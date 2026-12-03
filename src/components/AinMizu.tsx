@@ -1,0 +1,184 @@
+import { motion, useScroll, useTransform } from 'framer-motion';
+import { Award, BrainCircuit, Cpu, Droplets, Route, Satellite, Sun, Tags, Trophy } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { AIN_MIZU } from '../data/profile';
+import { Lightbox } from './Effects';
+import PhysarumSim from './PhysarumSim';
+import { Chip, Reveal, SectionHeading } from './ui';
+
+const ICONS = { see: Satellite, predict: BrainCircuit, classify: Tags, route: Route, power: Sun, act: Cpu } as const;
+const STEP_COLORS = ['#7aa2ff', '#b18cff', '#ffc37a', '#5fe3c0', '#ffd166', '#ff8fb1'];
+
+function Pipeline() {
+  return (
+    <div className="relative">
+      {/* animated data line behind the step icons (wide screens) */}
+      <div className="pointer-events-none absolute left-[8%] right-[8%] top-[34px] hidden h-px xl:block" aria-hidden>
+        <div className="h-full w-full bg-white/10" />
+        <div className="flow-line absolute inset-0" />
+      </div>
+      <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+        {AIN_MIZU.steps.map((s, i) => {
+          const Icon = ICONS[s.key as keyof typeof ICONS];
+          return (
+            <motion.li
+              key={s.key}
+              initial={{ opacity: 0, y: 26 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: i * 0.08 }}
+              className="glass group relative h-full rounded-2xl p-5 transition-colors duration-300 hover:border-white/20"
+            >
+                <div
+                  className="relative z-10 grid h-11 w-11 place-items-center rounded-xl border bg-ink-900"
+                  style={{ borderColor: `${STEP_COLORS[i]}55`, color: STEP_COLORS[i], boxShadow: `0 0 24px -6px ${STEP_COLORS[i]}88` }}
+                >
+                  <Icon size={20} />
+                </div>
+                <div className="mt-4 flex items-baseline gap-2">
+                  <span className="font-mono text-[11px] text-white/60">0{i + 1}</span>
+                  <h4 className="font-display text-lg font-semibold text-white">{s.title}</h4>
+                </div>
+                <p className="mt-1.5 text-sm leading-relaxed text-white/75">{s.text}</p>
+            </motion.li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+/** Cinematic project cover with scroll parallax and the hackathon result on top. */
+function Cover({ onCert }: { onCert: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
+  // gentle parallax: the image's own title (top right) must stay inside the frame
+  const scale = useTransform(scrollYProgress, [0, 1], [1.07, 1]);
+  const y = useTransform(scrollYProgress, [0, 1], ['-2%', '2%']);
+  return (
+    <Reveal>
+      <div ref={ref} className="relative overflow-hidden rounded-[2rem] border border-white/10 shadow-[0_50px_140px_-50px_rgba(95,227,192,0.45)]">
+        {/* whole image always visible (16:9); on phones the text sits under it instead of on top */}
+        <div className="relative aspect-video overflow-hidden">
+          <motion.img
+            src={AIN_MIZU.cover}
+            alt="Ain-Mizu: from a slime mold's network to a smart irrigation network over farm fields"
+            className="absolute inset-0 h-full w-full origin-top object-cover object-top"
+            style={{ scale, y }}
+            loading="lazy"
+          />
+          <div className="absolute inset-0 hidden bg-gradient-to-t from-ink-950 via-ink-950/30 to-transparent sm:block" />
+          <div className="absolute inset-0 hidden bg-gradient-to-r from-ink-950/60 via-transparent to-transparent sm:block" />
+          <div className="absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-ink-900 to-transparent sm:hidden" />
+        </div>
+
+        <div className="relative bg-ink-900 sm:absolute sm:inset-0 sm:bg-transparent">
+          <div className="flex flex-col gap-5 p-5 sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-8 lg:flex-row lg:items-end lg:justify-between lg:p-10">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="chip !border-ember-400/60 !bg-black/60 !text-ember-300">
+                  <Trophy size={14} /> {AIN_MIZU.badge}
+                </span>
+                <span className="chip !bg-black/60 !text-white/90">{AIN_MIZU.event}</span>
+              </div>
+              <h3 className="mt-4 font-display text-4xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)] sm:text-6xl">{AIN_MIZU.name}</h3>
+              <p className="mt-2 flex items-center gap-2 text-sm text-white/85 sm:text-base">
+                <Droplets size={16} className="text-mint-300" /> {AIN_MIZU.meta}
+              </p>
+            </div>
+            <button type="button" onClick={onCert} className="btn-ghost pointer-events-auto w-fit !bg-black/55 !text-white">
+              <Award size={16} /> View finalist certificate
+            </button>
+          </div>
+        </div>
+      </div>
+    </Reveal>
+  );
+}
+
+export default function AinMizu() {
+  const [cert, setCert] = useState<string | null>(null);
+  return (
+    <section id="ain-mizu" data-formation="2" data-o="0.2" data-y="-0.45" className="section">
+      <div className="container-x">
+        <SectionHeading
+          index="02"
+          label="Featured · Hackathon"
+          title={
+            <>
+              Ain-Mizu, <span className="text-gradient">{AIN_MIZU.subtitle.toLowerCase()}</span>
+            </>
+          }
+        />
+
+        <Cover onCert={() => setCert('img/cert-kizuna.jpg')} />
+
+        <div className="mt-16 grid gap-10 lg:grid-cols-[1fr_1.25fr] lg:gap-14">
+          <div>
+            <Reveal>
+              <div className="grid grid-cols-2 gap-3">
+                {AIN_MIZU.meaning.map((m) => (
+                  <div key={m.word} className="glass rounded-2xl p-5">
+                    <div className="font-display text-4xl font-semibold text-white" lang={m.word === 'Ain' ? 'ar' : 'ja'}>
+                      {m.script}
+                    </div>
+                    <div className="mt-3 font-display text-lg text-white/90">{m.word}</div>
+                    <div className="text-sm text-white/72">{m.note}</div>
+                  </div>
+                ))}
+              </div>
+            </Reveal>
+
+            <Reveal delay={0.1}>
+              <p className="mt-8 text-lg leading-relaxed text-white/82">{AIN_MIZU.pitch}</p>
+            </Reveal>
+
+            <Reveal delay={0.15}>
+              <blockquote className="mt-8 border-l-2 border-mint-300/60 pl-4 font-display text-lg italic text-white/80">
+                “{AIN_MIZU.slogan}”
+                <span className="mt-1 block font-sans text-sm not-italic text-white/75">KIZUNA 2026 motto</span>
+              </blockquote>
+            </Reveal>
+          </div>
+
+          <Reveal delay={0.1}>
+            <PhysarumSim />
+            <p className="mt-3 text-sm leading-relaxed text-white/70">
+              Live agent-based simulation of <em>Physarum polycephalum</em> (Jones, 2010) linking towns of central and southern Tunisia. The same
+              organism&rsquo;s network building inspired Ain-Mizu&rsquo;s routing model (Tero et al., 2010).
+            </p>
+          </Reveal>
+        </div>
+
+        <div className="mt-20">
+          <Reveal>
+            <h3 className="mb-6 font-mono text-xs uppercase tracking-[0.25em] text-white/70">How it works · from satellite to valve</h3>
+          </Reveal>
+          <Pipeline />
+        </div>
+
+        <div className="mt-14 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {AIN_MIZU.metrics.map((m, i) => (
+            <Reveal key={m.label} delay={i * 0.06}>
+              <motion.div whileHover={{ y: -4 }} className="glass h-full rounded-2xl p-6">
+                <div className="font-display text-4xl font-semibold tracking-tight text-gradient">{m.value}</div>
+                <p className="mt-2 text-sm text-white/80">{m.label}</p>
+                {m.note && <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.2em] text-white/55">{m.note}</p>}
+              </motion.div>
+            </Reveal>
+          ))}
+        </div>
+
+        <Reveal className="mt-10">
+          <div className="flex flex-wrap gap-2">
+            {AIN_MIZU.stack.map((t) => (
+              <Chip key={t}>{t}</Chip>
+            ))}
+          </div>
+          <p className="mt-4 text-sm text-white/65">Water and energy figures come from our simulations, not from field measurements.</p>
+        </Reveal>
+      </div>
+      <Lightbox src={cert} alt="KIZUNA 2026 finalist certificate" onClose={() => setCert(null)} />
+    </section>
+  );
+}

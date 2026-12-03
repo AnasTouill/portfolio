@@ -1,0 +1,226 @@
+import { motion, useScroll, useSpring } from 'framer-motion';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Component, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { FORMATION_NAMES, emit, sceneState } from '../lib/sceneState';
+import { lockScroll } from '../lib/smoothScroll';
+import { useFormation, useParticleCount } from '../lib/useSceneState';
+
+/** Thin gradient bar at the top that fills as the page is scrolled. */
+export function ScrollProgress() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 28, mass: 0.3 });
+  return (
+    <motion.div
+      aria-hidden
+      className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-gradient-to-r from-mint-300 via-azure-400 to-lilac-400 shadow-[0_0_12px_rgba(134,239,211,0.6)]"
+      style={{ scaleX }}
+    />
+  );
+}
+
+/** Soft light that follows the mouse (desktop only). */
+export function CursorGlow() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+    let x = window.innerWidth / 2;
+    let y = window.innerHeight / 2;
+    let cx = x;
+    let cy = y;
+    let raf = 0;
+    const move = (e: PointerEvent) => {
+      x = e.clientX;
+      y = e.clientY;
+    };
+    const loop = () => {
+      cx += (x - cx) * 0.12;
+      cy += (y - cy) * 0.12;
+      if (ref.current) ref.current.style.transform = `translate3d(${cx - 300}px, ${cy - 300}px, 0)`;
+      raf = requestAnimationFrame(loop);
+    };
+    window.addEventListener('pointermove', move, { passive: true });
+    raf = requestAnimationFrame(loop);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      className="pointer-events-none fixed left-0 top-0 z-[1] hidden h-[600px] w-[600px] rounded-full md:block"
+      style={{ background: 'radial-gradient(circle, rgba(95,227,192,0.085), rgba(122,162,255,0.04) 35%, transparent 62%)' }}
+    />
+  );
+}
+
+/** Live readout of the background: which formation is on screen and how many particles. */
+export function Hud() {
+  const formation = useFormation();
+  const count = useParticleCount();
+  if (!count) return null;
+  return (
+    <div
+      className="pointer-events-none fixed bottom-6 left-3 z-20 hidden rotate-180 font-mono text-[10px] tracking-[0.12em] text-white/60 [writing-mode:vertical-rl] xl:block"
+      aria-hidden
+    >
+      formation · <span className="text-mint-300/85">{FORMATION_NAMES[formation]}</span> · {count.toLocaleString('en-US')} particles
+    </div>
+  );
+}
+
+export interface GalleryItem {
+  src: string;
+  caption?: string;
+  /** charts on white backgrounds get a white mat */
+  bg?: 'white';
+}
+
+/**
+ * Full-screen image viewer. Rendered in a portal on <body>, so transformed / filtered parents
+ * (tilt cards, reveal animations) can never trap or clip it. Arrows, keys, swipe, thumbnails.
+ */
+export function GalleryViewer({ items, index, onClose, onIndex }: { items: GalleryItem[]; index: number | null; onClose: () => void; onIndex: (i: number) => void }) {
+  const open = index !== null && items.length > 0;
+  const i = index ?? 0;
+  const many = items.length > 1;
+  const go = useCallback((d: number) => onIndex((i + d + items.length) % items.length), [i, items.length, onIndex]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight' && many) go(1);
+      else if (e.key === 'ArrowLeft' && many) go(-1);
+    };
+    window.addEventListener('keydown', onKey);
+    lockScroll(true);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      lockScroll(false);
+    };
+  }, [open, onClose, go, many]);
+
+  const item = items[i];
+  // closes instantly (no exit animation): an unfinished exit could otherwise leave an invisible layer over the page
+  if (typeof document === 'undefined' || !open || !item) return null;
+  return createPortal(
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label={item.caption ?? 'Image viewer'}
+          className="fixed inset-0 z-[200] flex flex-col bg-[#03050a]/95 backdrop-blur-md"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2 }}
+          onClick={onClose}
+          data-lenis-prevent
+        >
+          {/* top bar */}
+          <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6" onClick={(e) => e.stopPropagation()}>
+            <span className="font-mono text-[13px] text-white/80">{many ? `${i + 1} / ${items.length}` : ''}</span>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={onClose}
+              className="grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-white/[0.06] text-white transition hover:bg-white/15"
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          {/* image */}
+          <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 sm:px-20">
+            {/* keyed fade-in only (no exit chain), so closing is never delayed by an image swap */}
+            <motion.img
+              key={item.src}
+              src={item.src}
+              alt={item.caption ?? ''}
+              draggable={false}
+              className={`max-h-full max-w-full select-none rounded-xl object-contain shadow-[0_30px_100px_-20px_rgba(0,0,0,0.9)] ${item.bg === 'white' ? 'bg-white p-2 sm:p-4' : ''}`}
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.22 }}
+              onClick={(e) => e.stopPropagation()}
+              drag={many ? 'x' : false}
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={0.3}
+              onDragEnd={(_, info) => {
+                if (info.offset.x < -60) go(1);
+                else if (info.offset.x > 60) go(-1);
+              }}
+            />
+            {many && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous image"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    go(-1);
+                  }}
+                  className="absolute left-2 top-1/2 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/60 text-white transition hover:bg-black sm:grid"
+                >
+                  <ChevronLeft size={22} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next image"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    go(1);
+                  }}
+                  className="absolute right-2 top-1/2 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/60 text-white transition hover:bg-black sm:grid"
+                >
+                  <ChevronRight size={22} />
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* caption + thumbnails */}
+          <div className="px-4 pb-4 pt-3 sm:px-6" onClick={(e) => e.stopPropagation()}>
+            {item.caption && <p className="mb-3 text-center text-[15px] text-white/90">{item.caption}</p>}
+            {many && (
+              <div className="mx-auto flex max-w-full justify-center gap-2 overflow-x-auto pb-1">
+                {items.map((it, k) => (
+                  <button
+                    key={it.src}
+                    type="button"
+                    aria-label={`Show image ${k + 1}`}
+                    onClick={() => onIndex(k)}
+                    className={`h-12 w-20 shrink-0 overflow-hidden rounded-md transition ${k === i ? 'ring-2 ring-mint-300' : 'opacity-50 ring-1 ring-white/20 hover:opacity-100'} ${it.bg === 'white' ? 'bg-white' : 'bg-black'}`}
+                  >
+                    <img src={it.src} alt="" className={`h-full w-full ${it.bg === 'white' ? 'object-contain p-0.5' : 'object-cover'}`} loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </motion.div>,
+    document.body,
+  );
+}
+
+/** Single-image viewer (certificates). */
+export function Lightbox({ src, alt, onClose }: { src: string | null; alt: string; onClose: () => void }) {
+  const items = useMemo(() => (src ? [{ src, caption: alt }] : []), [src, alt]);
+  return <GalleryViewer items={items} index={src ? 0 : null} onClose={onClose} onIndex={() => {}} />;
+}
+
+/** If WebGL fails, the site still works: hide the canvas and let the preloader finish. */
+export class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    sceneState.ready = true;
+    emit();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}

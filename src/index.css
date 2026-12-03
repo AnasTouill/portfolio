@@ -1,0 +1,316 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --bg: #05070d;
+}
+
+html {
+  position: relative; /* lets framer-motion measure scroll offsets correctly */
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: #e6edf3;
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: rgba(95, 227, 192, 0.3);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid #86efd3;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* Lenis smooth scroll */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped,
+html.scroll-locked {
+  overflow: hidden;
+}
+
+/* scrollbar */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(134, 239, 211, 0.25) transparent;
+}
+::-webkit-scrollbar {
+  width: 9px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(134, 239, 211, 0.22);
+  border-radius: 99px;
+}
+
+@layer components {
+  .container-x {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+  }
+  .section {
+    /* clip decorative overflow (spinning rings, skill tags) so phones never get a wider page */
+    @apply relative overflow-x-clip py-28 md:py-36;
+  }
+  /* glowing hairline between sections */
+  .section::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: min(80rem, 92%);
+    height: 1px;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, rgba(134, 239, 211, 0.28), rgba(122, 162, 255, 0.22), transparent);
+  }
+  /* solid-ish dark cards: text stays readable over the particle background */
+  .glass {
+    @apply border border-white/[0.12] bg-ink-900/80 backdrop-blur-md;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-ink-850/80 px-3 py-1 text-[13.5px] font-medium text-white/90;
+  }
+  .chip-mint {
+    @apply border-mint-300/35 bg-mint-300/[0.1] text-mint-200;
+  }
+  .btn-primary {
+    @apply relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-mint-300 px-6 py-3 font-medium text-ink-950 transition-[box-shadow,transform,background-color] duration-300 hover:bg-mint-200 hover:shadow-[0_10px_40px_-8px_rgba(134,239,211,0.65)] active:scale-[0.98];
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 rounded-full border border-white/20 bg-ink-900/70 px-5 py-3 font-medium text-white backdrop-blur transition duration-300 hover:border-white/40 hover:bg-ink-800;
+  }
+  .icon-btn {
+    @apply grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-ink-900/70 text-white/90 transition hover:border-mint-300/60 hover:text-mint-200;
+  }
+  .text-gradient {
+    background-image: linear-gradient(100deg, #b5f7e5 0%, #86efd3 25%, #7aa2ff 60%, #b18cff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .bullets {
+    @apply grid gap-3 text-[16px] leading-relaxed text-white/85;
+  }
+  .bullets li {
+    @apply relative pl-6;
+  }
+  .bullets li::before {
+    content: '';
+    @apply absolute left-0 top-[0.62em] h-1.5 w-1.5 rotate-45 rounded-[1px] bg-mint-300/80;
+  }
+  .link-underline {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size 0.4s ease;
+  }
+  .link-underline:hover {
+    background-size: 100% 1px;
+  }
+}
+
+/* light sweep across the main buttons */
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+.btn-primary:hover::after {
+  transform: translateX(120%);
+}
+
+.section-number {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(134, 239, 211, 0.16);
+}
+
+/* readable copy over the particle field */
+.section p,
+.section li {
+  text-shadow: 0 1px 12px rgba(5, 7, 13, 0.85);
+}
+
+/* tilt cards: light that follows the cursor */
+.tilt-card {
+  position: relative;
+  will-change: transform; /* no preserve-3d: it would switch off backdrop blur inside the card */
+}
+.tilt-card .spotlight {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 50%), rgba(134, 239, 211, 0.1), transparent 45%);
+}
+.tilt-card:hover .spotlight {
+  opacity: 1;
+}
+
+/* background atmosphere */
+.bg-aurora {
+  background:
+    radial-gradient(900px 600px at 12% -10%, rgba(95, 227, 192, 0.1), transparent 60%),
+    radial-gradient(900px 700px at 100% 30%, rgba(122, 162, 255, 0.08), transparent 60%),
+    radial-gradient(800px 600px at 30% 110%, rgba(177, 140, 255, 0.08), transparent 60%);
+}
+.grain {
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.marquee-mask {
+  mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+}
+
+/* project galleries */
+.thin-x {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+.stage-progress {
+  width: 0;
+  animation-name: stage-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes stage-progress {
+  to {
+    width: 100%;
+  }
+}
+
+/* SVG lines that draw themselves (pathLength = 1) */
+.draw-path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.draw-path.is-drawn {
+  animation: draw 2.4s ease-in-out forwards;
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* data flowing along the Ain-Mizu pipeline */
+.flow-line {
+  background: linear-gradient(90deg, transparent, rgba(134, 239, 211, 0.9), transparent);
+  background-size: 30% 100%;
+  background-repeat: no-repeat;
+  animation: flow 3.2s linear infinite;
+}
+@keyframes flow {
+  from {
+    background-position: -30% 0;
+  }
+  to {
+    background-position: 130% 0;
+  }
+}
+
+/* The Final Wish particles + hop */
+@keyframes rise {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-300px);
+    opacity: 0;
+  }
+}
+@keyframes fall {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-30px, 360px);
+    opacity: 0.2;
+  }
+}
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translate(14px, -18px);
+    opacity: 1;
+  }
+}
+@keyframes hop {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  60% {
+    transform: translateY(0) scaleY(0.88);
+  }
+  75% {
+    transform: translateY(-34px) scaleY(1.05);
+  }
+  90% {
+    transform: translateY(0) scaleY(0.94);
+  }
+}
+.animate-rise {
+  animation: rise linear infinite;
+}
+.animate-fall {
+  animation: fall linear infinite;
+}
+.animate-drift {
+  animation: drift ease-in-out infinite;
+}
+.animate-hop {
+  animation: hop 1.7s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+  transform-origin: bottom center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
