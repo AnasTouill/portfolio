@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Component, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FORMATION_NAMES, emit, sceneState } from '../lib/sceneState';
+import { thumb } from '../lib/images';
 import { lockScroll } from '../lib/smoothScroll';
 import { useFormation, useParticleCount } from '../lib/useSceneState';
 
@@ -32,12 +33,13 @@ export function CursorGlow() {
     const move = (e: PointerEvent) => {
       x = e.clientX;
       y = e.clientY;
+      if (!raf) raf = requestAnimationFrame(loop);
     };
     const loop = () => {
       cx += (x - cx) * 0.12;
       cy += (y - cy) * 0.12;
       if (ref.current) ref.current.style.transform = `translate3d(${cx - 300}px, ${cy - 300}px, 0)`;
-      raf = requestAnimationFrame(loop);
+      raf = Math.abs(x - cx) + Math.abs(y - cy) > 0.5 ? requestAnimationFrame(loop) : 0; // sleep until the pointer moves
     };
     window.addEventListener('pointermove', move, { passive: true });
     raf = requestAnimationFrame(loop);
@@ -75,7 +77,7 @@ export interface GalleryItem {
   src: string;
   caption?: string;
   /** charts on white backgrounds get a white mat */
-  bg?: 'white';
+  bg?: 'white' | (string & {});
 }
 
 /**
@@ -111,7 +113,7 @@ export function GalleryViewer({ items, index, onClose, onIndex }: { items: Galle
           role="dialog"
           aria-modal="true"
           aria-label={item.caption ?? 'Image viewer'}
-          className="fixed inset-0 z-[200] flex flex-col bg-[#03050a]/95 backdrop-blur-md"
+          className="fixed inset-0 z-[200] flex flex-col bg-[#03050a]/95"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.2 }}
@@ -193,7 +195,7 @@ export function GalleryViewer({ items, index, onClose, onIndex }: { items: Galle
                     onClick={() => onIndex(k)}
                     className={`h-12 w-20 shrink-0 overflow-hidden rounded-md transition ${k === i ? 'ring-2 ring-mint-300' : 'opacity-50 ring-1 ring-white/20 hover:opacity-100'} ${it.bg === 'white' ? 'bg-white' : 'bg-black'}`}
                   >
-                    <img src={it.src} alt="" className={`h-full w-full ${it.bg === 'white' ? 'object-contain p-0.5' : 'object-cover'}`} loading="lazy" />
+                    <img src={thumb(it.src)} alt="" decoding="async" className={`h-full w-full ${it.bg === 'white' ? 'object-contain p-0.5' : 'object-cover'}`} loading="lazy" />
                   </button>
                 ))}
               </div>

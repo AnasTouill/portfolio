@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useInView, useReducedMotion } from 'framer-mot
 import { ChevronLeft, ChevronRight, Maximize2, MousePointerClick, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ProjectMedia } from '../data/profile';
+import { srcSet, thumb } from '../lib/images';
 import { GalleryViewer } from './Effects';
 
 export type Slide = (ProjectMedia & { kind: 'image' }) | { kind: 'node'; caption: string; label: string; node: () => ReactNode };
@@ -70,7 +71,7 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
           <motion.div
             key={`amb-${s.src}`}
             className="absolute -inset-16 opacity-50 blur-3xl"
-            style={{ backgroundImage: `url(${s.src})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+            style={{ backgroundImage: `url(${thumb(s.src)})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.5 }}
             exit={{ opacity: 0 }}
@@ -104,6 +105,7 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
                   type="button"
                   onClick={openViewer}
                   className={`group absolute inset-0 block h-full w-full cursor-zoom-in ${s.bg === 'white' ? 'bg-white' : ''}`}
+                  style={s.bg && s.bg !== 'white' ? { backgroundColor: s.bg } : undefined}
                   aria-label={`Open full screen: ${s.caption}`}
                   drag={many ? 'x' : false}
                   dragConstraints={{ left: 0, right: 0 }}
@@ -119,16 +121,16 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
                     }, 0);
                   }}
                 >
-                  <motion.img
+                  <img
                     src={s.src}
+                    srcSet={srcSet(s.src)}
+                    sizes="(min-width: 1024px) 62vw, 100vw"
                     alt={s.caption}
                     draggable={false}
                     loading="lazy"
-                    className={`h-full w-full select-none ${s.fit === 'contain' ? `object-contain ${s.bg === 'white' ? 'p-3 sm:p-5' : ''}` : 'object-cover'}`}
-                    style={{ transformOrigin: s.focus ?? '50% 50%' }}
-                    initial={{ scale: 1 }}
-                    animate={{ scale: reduce || s.fit === 'contain' ? 1 : 1.08 }}
-                    transition={{ duration: DURATION + 1.5, ease: 'linear' }}
+                    decoding="async"
+                    className={`h-full w-full select-none ${s.fit === 'contain' ? `object-contain ${s.bg === 'white' ? 'p-3 sm:p-5' : ''}` : `object-cover ${reduce ? '' : 'ken-burns'}`}`}
+                    style={{ transformOrigin: s.focus ?? '50% 50%', animationDuration: `${DURATION + 1.5}s` }}
                   />
                 </motion.button>
               ) : (
@@ -199,10 +201,12 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
                 >
                   {sl.kind === 'image' ? (
                     <img
-                      src={sl.src}
+                      src={thumb(sl.src)}
                       alt=""
                       loading="lazy"
+                      decoding="async"
                       className={`h-full w-full ${sl.bg === 'white' ? 'bg-white object-contain p-1' : sl.fit === 'contain' ? 'bg-black object-contain' : 'object-cover'}`}
+                      style={sl.bg && sl.bg !== 'white' ? { backgroundColor: sl.bg } : undefined}
                     />
                   ) : (
                     <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-ink-800 text-[11px] font-semibold text-white">

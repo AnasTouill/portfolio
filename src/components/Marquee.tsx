@@ -3,7 +3,7 @@ import { MARQUEE } from '../data/profile';
 export default function Marquee() {
   const row = [...MARQUEE, ...MARQUEE];
   return (
-    <div className="relative z-10 border-y border-white/[0.07] bg-ink-950/40 py-5 backdrop-blur-sm" aria-hidden>
+    <div className="relative z-10 border-y border-white/[0.07] bg-ink-950/60 py-5" aria-hidden>
       <div className="marquee-mask overflow-hidden">
         <div className="flex w-max animate-marquee gap-10 hover:[animation-play-state:paused]">
           {row.map((w, i) => (

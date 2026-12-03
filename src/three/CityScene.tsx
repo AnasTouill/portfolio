@@ -186,8 +186,21 @@ function Pulse({ x, z, color, speed = 1, alert = false, top = 0 }: { x: number; 
   );
 }
 
-function Orbit({ still }: { still: boolean }) {
+/** Fixed camera for still renders: orbit angle (rad), height, distance, look-at height. */
+export interface CityView {
+  a: number;
+  h: number;
+  d: number;
+  y?: number;
+}
+
+function Orbit({ still, view }: { still: boolean; view?: CityView }) {
   useFrame(({ camera, clock }) => {
+    if (view) {
+      camera.position.set(Math.cos(view.a) * view.d, view.h, Math.sin(view.a) * view.d);
+      camera.lookAt(0, view.y ?? 0.9, 0);
+      return;
+    }
     const a = (still ? 0 : clock.elapsedTime * 0.1) + 0.8;
     camera.position.set(Math.cos(a) * 13.5, 8.6, Math.sin(a) * 13.5);
     camera.lookAt(0, 0.9, 0);
@@ -195,14 +208,14 @@ function Orbit({ still }: { still: boolean }) {
   return null;
 }
 
-export default function CityScene({ active }: { active: boolean }) {
+export default function CityScene({ active, view, dpr }: { active: boolean; view?: CityView; dpr?: number }) {
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   return (
     <Canvas
       frameloop={active ? 'always' : 'never'}
-      dpr={[1, 1.6]}
+      dpr={dpr ?? [1, 1.6]}
       camera={{ position: [10, 8, 10], fov: 38, near: 0.1, far: 80 }}
-      gl={{ antialias: true, alpha: true }}
+      gl={{ antialias: true, alpha: true, preserveDrawingBuffer: !!view }}
     >
       <fog attach="fog" args={['#070b14', 16, 34]} />
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
@@ -215,7 +228,7 @@ export default function CityScene({ active }: { active: boolean }) {
       <Pulse x={-2.5} z={-2.5} color="#5fe3c0" />
       <Pulse x={3.75} z={1.25} color="#7aa2ff" speed={0.8} />
       <Pulse x={CITY.alert.x} z={CITY.alert.z} top={CITY.alert.h} color="#ff5d5d" speed={1.6} alert />
-      <Orbit still={still} />
+      <Orbit still={still} view={view} />
     </Canvas>
   );
 }

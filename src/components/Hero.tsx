@@ -52,9 +52,9 @@ function RotatingWord({ words }: { words: string[] }) {
         <motion.span
           key={words[i]}
           className="text-gradient col-start-1 row-start-1 whitespace-nowrap"
-          initial={{ y: '70%', opacity: 0, filter: 'blur(8px)' }}
-          animate={{ y: '0%', opacity: 1, filter: 'blur(0px)' }}
-          exit={{ y: '-70%', opacity: 0, filter: 'blur(8px)' }}
+          initial={{ y: '70%', opacity: 0 }}
+          animate={{ y: '0%', opacity: 1 }}
+          exit={{ y: '-70%', opacity: 0 }}
           transition={{ duration: 0.6, ease: EASE }}
         >
           {words[i]}
@@ -120,7 +120,7 @@ export default function Hero() {
   const fade = (delay: number) => ({
     initial: { opacity: 0, y: 18 },
     animate: start ? { opacity: 1, y: 0 } : undefined,
-    transition: { duration: 0.9, ease: EASE, delay },
+    transition: { duration: 0.9, ease: EASE, delay: delay + 0.9 }, // after the big bang
   });
 
   return (
@@ -136,8 +136,8 @@ export default function Hero() {
           </motion.div>
 
           <h1 className="font-display text-[clamp(3.6rem,11vw,8.6rem)] font-bold leading-[0.9] tracking-[-0.045em] text-white" aria-label={PROFILE.name}>
-            <SplitName text={PROFILE.first} start={start} delay={0.1} />
-            <SplitName text={PROFILE.last} start={start} delay={0.32} gradient />
+            <SplitName text={PROFILE.first} start={start} delay={1.0} />
+            <SplitName text={PROFILE.last} start={start} delay={1.22} gradient />
           </h1>
 
           <motion.p {...fade(0.55)} className="mt-8 font-display text-2xl text-white/85 md:text-[2rem]">

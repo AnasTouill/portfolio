@@ -1,4 +1,5 @@
 import { Award, Trophy, ZoomIn } from 'lucide-react';
+import { srcSet } from '../lib/images';
 import { useCallback, useState } from 'react';
 import { AWARDS } from '../data/profile';
 import { Lightbox } from './Effects';
@@ -15,7 +16,7 @@ function AwardCard({ a, onOpen, big }: { a: Item; onOpen: (a: Item) => void; big
         className={`group relative block w-full overflow-hidden border-b border-white/10 bg-white ${big ? 'aspect-[16/10]' : 'aspect-[16/11]'}`}
         aria-label={`Open the ${a.title} certificate`}
       >
-        <img src={a.image} alt="" loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]" />
+        <img src={a.image} srcSet={srcSet(a.image)} sizes="(min-width: 1024px) 36vw, 92vw" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]" />
         <span className="absolute inset-0 bg-gradient-to-t from-ink-950/70 via-transparent to-transparent" />
         <span className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full border border-white/25 bg-ink-950/80 px-3 py-1 text-xs font-medium text-white">
           <ZoomIn size={13} /> view

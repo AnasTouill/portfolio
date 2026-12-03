@@ -10,6 +10,7 @@ import Hero from './components/Hero';
 import Marquee from './components/Marquee';
 import Nav from './components/Nav';
 import Preloader from './components/Preloader';
+import BigBang from './components/BigBang';
 import Projects from './components/Projects';
 import Skills from './components/Skills';
 import { initSmoothScroll, scrollToId } from './lib/smoothScroll';
@@ -50,6 +51,7 @@ export default function App() {
         Skip to content
       </a>
       <Preloader />
+      <BigBang />
 
       <div className="bg-aurora pointer-events-none fixed inset-0 z-0" aria-hidden />
       <div className="pointer-events-none fixed inset-0 z-0" aria-hidden>

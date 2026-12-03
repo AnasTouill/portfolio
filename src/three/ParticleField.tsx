@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { emit, sceneState } from '../lib/sceneState';
+import { DETONATE, emit, sceneState } from '../lib/sceneState';
 import { buildFormations, FORMATION_COUNT, layoutsFor, type Layout } from './formations';
 import { PARTICLE_FRAG, PARTICLE_VERT } from './particleShaders';
 
@@ -16,6 +16,9 @@ interface Anchor {
 }
 
 const num = (v: string | undefined) => (v === undefined || v === '' ? undefined : Number(v));
+
+/** resting camera distance; the big bang starts closer and pulls back to it */
+const CAM_Z = 6;
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -36,14 +39,13 @@ function useAnchors() {
         .sort((a, b) => a.top - b.top);
     };
     measure();
+    // the body grows as images load: one observer covers that, no polling (each measure forces a layout)
     const ro = new ResizeObserver(measure);
     ro.observe(document.body);
     window.addEventListener('resize', measure);
-    const timer = window.setInterval(measure, 2500);
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', measure);
-      window.clearInterval(timer);
     };
   }, []);
   return anchors;
@@ -76,6 +78,9 @@ function sectionLayout(base: Layout, anchor: Anchor | undefined, halfW: number, 
 
 function Particles({ count }: { count: number }) {
   const { size, camera, gl } = useThree();
+  const setDpr = useThree((s) => s.setDpr);
+  // auto quality: if the device can't hold ~45 fps after the intro, render at 1x pixel ratio
+  const perf = useRef({ t: 0, frames: 0, lowered: false });
   const anchors = useAnchors();
   const group = useRef<THREE.Group>(null);
   const reduced = useMemo(reducedMotion, []);
@@ -130,6 +135,19 @@ function Particles({ count }: { count: number }) {
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
+    const pf = perf.current;
+    if (!pf.lowered && smooth.current.introStart >= 0 && state.clock.elapsedTime - smooth.current.introStart > 5 && !document.hidden && delta < 0.25) {
+      pf.t += delta;
+      pf.frames += 1;
+      if (pf.t > 3) {
+        if (pf.frames / pf.t < 45 && gl.getPixelRatio() > 1) {
+          setDpr(1);
+          pf.lowered = true;
+        }
+        pf.t = 0;
+        pf.frames = 0;
+      }
+    }
     const u = material.uniforms;
     const sm = smooth.current;
     const clock = state.clock.elapsedTime;
@@ -142,8 +160,22 @@ function Particles({ count }: { count: number }) {
     u.uTime.value = clock;
 
     if (sceneState.introDone && sm.introStart < 0) sm.introStart = clock;
-    const intro = sm.introStart < 0 ? 0 : Math.min(1, (clock - sm.introStart) / (reduced ? 0.01 : 2.6));
+    // the explosion waits for the detonation of the DOM flash (BigBang.tsx)
+    const since = sm.introStart < 0 ? -1 : clock - sm.introStart - (reduced ? 0 : DETONATE);
+    const intro = since < 0 ? 0 : Math.min(1, since / (reduced ? 0.01 : 3.2));
     u.uIntro.value = intro;
+
+    const cam = camera as THREE.PerspectiveCamera;
+    if (reduced) cam.position.set(0, 0, CAM_Z);
+    else {
+      // dolly: start inside the blast and pull back as it settles
+      const k = Math.min(1, intro / 0.85);
+      cam.position.z = 4.2 + (CAM_Z - 4.2) * (1 - (1 - k) ** 3);
+      // camera shake right after the detonation
+      const shake = since > 0 && since < 0.6 ? 0.06 * (1 - since / 0.6) ** 2 : 0;
+      cam.position.x = shake * Math.sin(since * 71) * Math.cos(since * 23);
+      cam.position.y = shake * Math.cos(since * 63) * Math.sin(since * 31 + 1);
+    }
 
     const dominant = mix > 0.5 ? to : from;
     if (dominant !== sceneState.formation) {
@@ -151,8 +183,8 @@ function Particles({ count }: { count: number }) {
       emit();
     }
 
-    const cam = camera as THREE.PerspectiveCamera;
-    const halfH = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.position.z;
+    // layouts use the resting distance, so the intro dolly doesn't move the targets
+    const halfH = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * CAM_Z;
     const mobile = size.width < 768;
     const halfW = halfH * cam.aspect;
     const L = layoutsFor(mobile, halfW, cam.aspect);
@@ -160,10 +192,12 @@ function Particles({ count }: { count: number }) {
     const a = sectionLayout(L[from], anchorA, halfW, mobile);
     const b = sectionLayout(L[to], anchorB, halfW, mobile);
     const damp = THREE.MathUtils.damp;
-    sm.x = damp(sm.x, a.x + (b.x - a.x) * e, 3.5, dt);
-    sm.y = damp(sm.y, a.y + (b.y - a.y) * e, 3.5, dt);
+    // during the big bang the cloud stays centred on screen, then glides to its place
+    const glide = intro < 0.55 ? 0 : intro < 1 ? 1.6 : 3.5;
+    sm.x = damp(sm.x, a.x + (b.x - a.x) * e, glide, dt);
+    sm.y = damp(sm.y, a.y + (b.y - a.y) * e, glide, dt);
     sm.s = damp(sm.s, a.s + (b.s - a.s) * e, 3.5, dt);
-    sm.o = damp(sm.o, a.o + (b.o - a.o) * e, 3, dt);
+    sm.o = damp(sm.o, intro < 1 ? Math.max(a.o + (b.o - a.o) * e, 0.95) : a.o + (b.o - a.o) * e, 3, dt);
 
     const p = sceneState.pointer;
     sm.px = damp(sm.px, p.x, 5, dt);
@@ -239,9 +273,9 @@ export default function ParticleField() {
 
   return (
     <Canvas
-      dpr={[1, 1.75]}
+      dpr={[1, 1.5]}
       gl={{ antialias: false, alpha: true, powerPreference: 'high-performance', depth: false, stencil: false }}
-      camera={{ position: [0, 0, 6], fov: 45, near: 0.1, far: 60 }}
+      camera={{ position: [0, 0, CAM_Z], fov: 45, near: 0.1, far: 60 }}
       onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
       style={{ pointerEvents: 'none' }}
     >

@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { srcSet } from '../lib/images';
 import { MapPin } from 'lucide-react';
 import { LANGUAGES, PROFILE, STATS } from '../data/profile';
 import { Counter, Reveal, SectionHeading } from './ui';
@@ -13,7 +14,7 @@ function Portrait() {
         <span className="absolute bottom-[14%] left-[3%] h-2 w-2 rounded-full bg-lilac-400 shadow-[0_0_14px_#b18cff]" />
       </div>
       <div className="absolute inset-[9%] overflow-hidden rounded-full border border-white/15 bg-ink-800 shadow-[0_30px_90px_-30px_rgba(95,227,192,0.45)]">
-        <img src={PROFILE.photo} alt={PROFILE.name} className="h-full w-full object-cover" loading="lazy" width={640} height={640} />
+        <img src={PROFILE.photo} srcSet={srcSet(PROFILE.photo)} sizes="(min-width: 1024px) 360px, 70vw" alt={PROFILE.name} className="h-full w-full object-cover" loading="lazy" decoding="async" width={640} height={640} />
         <div className="absolute inset-0 bg-gradient-to-t from-ink-950/50 via-transparent to-transparent" />
       </div>
       <div className="glass absolute -bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm text-white/80">
@@ -66,9 +67,10 @@ export default function About() {
                     </div>
                     <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.07]">
                       <motion.div
-                        className="h-full rounded-full bg-gradient-to-r from-mint-300 to-azure-400"
-                        initial={{ width: 0 }}
-                        whileInView={{ width: `${l.pct}%` }}
+                        className="h-full origin-left rounded-full bg-gradient-to-r from-mint-300 to-azure-400"
+                        style={{ width: `${l.pct}%` }}
+                        initial={{ scaleX: 0 }}
+                        whileInView={{ scaleX: 1 }}
                         viewport={{ once: true }}
                         transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1], delay: 0.1 * i }}
                       />

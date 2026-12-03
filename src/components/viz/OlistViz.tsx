@@ -158,7 +158,7 @@ export default function OlistViz() {
             <div className="rounded-xl border border-mint-300/25 bg-mint-300/[0.06] px-3 py-2">
               <div className="font-mono text-[10px] uppercase tracking-[0.15em] text-mint-300/80">Repeat-rate target</div>
               <div className="flex items-center gap-2 text-sm text-white/85">
-                3% <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/10"><motion.span className="absolute inset-y-0 left-0 rounded-full bg-mint-300" initial={{ width: '0%' }} whileInView={{ width: '100%' }} transition={{ duration: 1.6, ease: 'easeOut' }} /></span> 5%
+                3% <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/10"><motion.span className="absolute inset-0 origin-left rounded-full bg-mint-300" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} transition={{ duration: 1.6, ease: 'easeOut' }} /></span> 5%
               </div>
             </div>
           </div>

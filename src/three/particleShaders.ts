@@ -52,10 +52,17 @@ void main() {
   vec3 dir = normalize(pos + vec3(0.0001, 0.0002, 0.0003));
   pos += dir * burst * (0.25 + aRand * 0.6);
 
-  // intro: fly in from a wide halo
-  float it = clamp((uIntro - aRand * 0.4) / 0.6, 0.0, 1.0);
-  it = 1.0 - pow(1.0 - it, 3.0);
-  pos = mix(p4 * 2.6 + dir * 3.0, pos, it);
+  // intro: big bang. Everything starts in one point, blasts outward past its place
+  // (overshoot grows with aRand, so the cloud has depth), then settles into the formation.
+  float it = clamp((uIntro - aRand * 0.18) / 0.82, 0.0, 1.0);
+  float e = 1.0 - pow(1.0 - it, 4.0);
+  float overshoot = sin(min(it * 1.15, 1.0) * 3.14159265) * (0.55 + aRand * 1.4);
+  vec3 bang = pos * (e + overshoot * (1.0 - it * 0.6));
+  // a little spin while expanding
+  float sa = (1.0 - e) * 2.2;
+  bang.xz = mat2(cos(sa), -sin(sa), sin(sa), cos(sa)) * bang.xz;
+  pos = mix(vec3(0.0), bang, step(0.0001, uIntro));
+  float flare = (1.0 - e) * (1.0 - e);
 
   // idle drift
   float t = uTime * uMotion;
@@ -72,9 +79,11 @@ void main() {
   gl_Position = projectionMatrix * mv;
 
   float twinkle = 0.72 + 0.28 * sin(t * (1.3 + aRand * 2.2) + aRand * 40.0);
-  gl_PointSize = uSize * aScale * uPixelRatio * (1.0 + burst * 0.6) / max(-mv.z, 0.1);
-  vColor = col * (1.0 + push * 0.9);
-  vAlpha = uOpacity * twinkle * it;
+  // capped so the close-up explosion never floods the screen with huge sprites (fill-rate)
+  gl_PointSize = min(uSize * aScale * uPixelRatio * (1.0 + burst * 0.6 + flare * 0.8) / max(-mv.z, 0.1), 40.0 * uPixelRatio);
+  // white-hot at the start of the explosion, cooling to the formation colours
+  vColor = mix(col, vec3(1.0, 0.97, 0.9), flare * 0.8) * (1.0 + push * 0.9 + flare * 1.5);
+  vAlpha = uOpacity * twinkle * smoothstep(0.0, 0.04, uIntro);
 }
 `;
 

@@ -144,8 +144,8 @@ export default function AinMizu() {
           <Reveal delay={0.1}>
             <PhysarumSim />
             <p className="mt-3 text-sm leading-relaxed text-white/70">
-              Live agent-based simulation of <em>Physarum polycephalum</em> (Jones, 2010) linking towns of central and southern Tunisia. The same
-              organism&rsquo;s network building inspired Ain-Mizu&rsquo;s routing model (Tero et al., 2010).
+              From nature to smart irrigation: like a slime mold (<em>Physarum polycephalum</em>) searching for food, Ain-Mizu grows toward the
+              fields that need water, keeps only the shortest tubes and turns them into the pipe plan.
             </p>
           </Reveal>
         </div>

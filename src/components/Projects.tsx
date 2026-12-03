@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, useInView } from 'framer-motion';
+import { srcSet } from '../lib/images';
 import { Award, Building2, ChevronDown, Flame, Radar, Rocket, ShieldCheck, Sparkles, Trophy, ZoomIn } from 'lucide-react';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PROJECTS, type Project } from '../data/profile';
@@ -56,7 +57,7 @@ function ProjectCertificate({ cert }: { cert: NonNullable<Project['certificate']
         aria-label={`Open the ${cert.title} certificate`}
       >
         <span className="relative w-[40%] shrink-0 overflow-hidden bg-white">
-          <img src={cert.image} alt="" loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-105" />
+          <img src={cert.image} srcSet={srcSet(cert.image)} sizes="(min-width: 1024px) 14vw, 40vw" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-105" />
         </span>
         <span className="flex flex-1 flex-col justify-center gap-1 p-4">
           <span className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-ember-300">
@@ -189,7 +190,7 @@ function ProjectRow({ p, index }: { p: Project; index: number }) {
       <div className="mt-7 grid grid-cols-1 items-start gap-7 lg:grid-cols-12 lg:gap-10">
         <Reveal className={`relative min-w-0 lg:col-span-8 ${flip ? 'lg:order-2' : ''}`}>
           {/* soft glow in the project's colour behind the gallery */}
-          <div className="pointer-events-none absolute -inset-6 -z-10 rounded-[3rem] opacity-40 blur-3xl" style={{ background: `radial-gradient(ellipse at 50% 60%, ${p.accent}55, transparent 70%)` }} aria-hidden />
+          <div className="pointer-events-none absolute -inset-10 -z-10 rounded-[3rem] opacity-40" style={{ background: `radial-gradient(ellipse at 50% 60%, ${p.accent}55, transparent 68%)` }} aria-hidden />
           <ProjectGallery slides={slides} accent={p.accent} badge={p.badge} />
         </Reveal>
 

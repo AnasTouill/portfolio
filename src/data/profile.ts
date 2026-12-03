@@ -76,7 +76,8 @@ export interface ProjectMedia {
   /** 'contain' for screenshots / charts that must not be cropped */
   fit?: 'cover' | 'contain';
   /** charts with white backgrounds */
-  bg?: 'white';
+  /** 'white' for transparent charts, or a letterbox colour for contained screenshots */
+  bg?: 'white' | (string & {});
   /** Ken Burns zoom origin, e.g. '30% 40%' */
   focus?: string;
 }
@@ -113,13 +114,9 @@ export const PROJECTS: Project[] = [
     highlights: ['Star-schema warehouse feeding Power BI', '5 ML models, from regression to anomaly detection', 'Leakage-safe features, PCA and clustering'],
     accent: '#7aa2ff',
     media: [
-      { src: 'img/projects/olist-map.png', caption: 'Where Olist customers live: ~100k orders mapped across Brazil', fit: 'contain', bg: 'white' },
-      { src: 'img/projects/olist-categories.png', caption: 'Top 15 product categories by number of orders', fit: 'contain', bg: 'white' },
-      { src: 'img/projects/olist-orders-month.png', caption: 'Order volume per month, 2017 to 2018', fit: 'contain', bg: 'white' },
-      { src: 'img/projects/olist-correlation.png', caption: 'Correlation matrix of delivery and review features', fit: 'contain', bg: 'white' },
-      { src: 'img/projects/olist-pca.png', caption: 'PCA scree plot: explained variance per component', fit: 'contain', bg: 'white' },
-      { src: 'img/projects/olist-clusters-ari.png', caption: 'K-Means stability: agreement between original and PCA clusters', fit: 'contain', bg: 'white' },
-      { src: 'img/projects/olist-spending.png', caption: 'Customer spending vs item price (10,000-order sample)', fit: 'contain', bg: 'white' },
+      { src: 'img/projects/olist-map.webp', caption: 'Real seller-to-customer deliveries lighting up Brazil', focus: '62% 50%' },
+      { src: 'img/projects/olist-warehouse.webp', caption: 'Star-schema warehouse feeding the Power BI dashboard', focus: '50% 50%' },
+      { src: 'img/projects/olist-ml.webp', caption: 'K-Means segments and flagged anomalies on 7,000 real orders', focus: '50% 55%' },
     ],
     interactive: { label: 'Interactive', caption: 'Explore the star schema and the 5 ML models' },
     title: 'Olist E-Commerce Platform',
@@ -151,14 +148,13 @@ export const PROJECTS: Project[] = [
     accent: '#5fe3c0',
     badge: "START'APII · incubation",
     media: [
-      { src: 'img/projects/barcha-cover.jpg', caption: 'Welcome to BarchaThon: our launch video', focus: '45% 45%' },
-      { src: 'img/projects/barcha-map.jpg', caption: 'Live GPS navigation between race stands', fit: 'contain' },
-      { src: 'img/projects/barcha-dashboard.jpg', caption: 'Admin dashboard: users, roles and profile completion', fit: 'contain' },
-      { src: 'img/projects/barcha-ai.jpg', caption: '“Agent IA Healthy”: AI assistant and race-day shop', fit: 'contain' },
-      { src: 'img/projects/barcha-payment.jpg', caption: 'Secure checkout with card and wallet payments', fit: 'contain' },
-      { src: 'img/projects/barcha-bibs.jpg', caption: 'Race bibs generated for each registration', fit: 'contain' },
-      { src: 'img/projects/barcha-mobile-admin.jpg', caption: 'Mobile app: admin space', fit: 'contain' },
-      { src: 'img/projects/barcha-mobile-menu.jpg', caption: 'Mobile app: runner space, shop and orders', fit: 'contain' },
+      { src: 'img/projects/barcha-cover.webp', caption: 'Welcome to BarchaThon: our launch video', focus: '45% 45%' },
+      { src: 'img/projects/barcha-map.webp', caption: 'Live GPS navigation between race stands', fit: 'contain', bg: '#05080f' },
+      { src: 'img/projects/barcha-dashboard.webp', caption: 'Admin dashboard: users, roles and profile completion', fit: 'contain', bg: '#05080f' },
+      { src: 'img/projects/barcha-ai.webp', caption: '“Agent IA Healthy”: AI assistant and race-day shop', fit: 'contain', bg: '#05080f' },
+      { src: 'img/projects/barcha-payment.webp', caption: 'Secure checkout with card and wallet payments', fit: 'contain', bg: '#05080f' },
+      { src: 'img/projects/barcha-bibs.webp', caption: 'Race bibs generated for each registration', fit: 'contain', bg: '#05080f' },
+      { src: 'img/projects/barcha-mobile.webp', caption: 'Mobile app: runner space, admin orders and the stands shop', fit: 'contain', bg: '#05080f' },
     ],
     interactive: { label: 'Interactive', caption: 'Race route and AI assistants, animated' },
     title: 'BarchaThon',
@@ -206,7 +202,13 @@ export const PROJECTS: Project[] = [
     summary: 'Smart-city management in Qt/C++ connected to Arduino hardware.',
     highlights: ['5 city modules with full CRUD and exports', 'RFID access control and fire alerts', 'Face login and a live zone-monitoring map'],
     accent: '#86efd3',
-    media: [{ src: 'img/projects/urbantech-cover.webp', caption: 'UrbanTech: smart-city management in Qt/C++ with Arduino hardware', focus: '30% 45%' }],
+    media: [
+      { src: 'img/projects/urbantech-ui-login.webp', caption: 'Secure login: classic sign-in or face recognition', fit: 'contain', bg: '#0b1420' },
+      { src: 'img/projects/urbantech-ui-citizens.webp', caption: 'Citizens module: records, search, sort and PDF export', fit: 'contain', bg: '#0b1420' },
+      { src: 'img/projects/urbantech-ui-statistics.webp', caption: 'Demographic statistics dashboard', fit: 'contain', bg: '#0b1420' },
+      { src: 'img/projects/urbantech-ui-security.webp', caption: 'Smart security: Arduino incidents and risk prediction', fit: 'contain', bg: '#0b1420' },
+      { src: 'img/projects/urbantech-ui-trips.webp', caption: 'Transport module: trip planning on the city map', fit: 'contain', bg: '#0b1420' },
+    ],
     interactive: { label: '3D city', caption: 'Live 3D city: monitored zones, traffic and a fire alert' },
     title: 'UrbanTech',
     kicker: 'Smart urban management platform',

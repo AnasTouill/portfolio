@@ -50,8 +50,15 @@ function SkillSphere() {
     };
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerleave', onLeave);
+    // radius cached on resize: no layout reads inside the animation loop
+    let R = 0;
+    const measure = () => {
+      R = Math.min(el.clientWidth, el.clientHeight) * (el.clientWidth < 500 ? 0.36 : 0.42);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
     const render = () => {
-      const R = Math.min(el.clientWidth, el.clientHeight) * (el.clientWidth < 500 ? 0.33 : 0.46);
       const cx = Math.cos(ax);
       const sx = Math.sin(ax);
       const cy = Math.cos(ay);
@@ -68,8 +75,8 @@ function SkillSphere() {
         if (!node) return;
         node.style.transform = `translate3d(${x1 * R}px, ${y2 * R}px, 0) translate(-50%, -50%) scale(${s.toFixed(3)})`;
         node.style.opacity = (0.08 + depth * depth * 0.92).toFixed(3);
-        node.style.filter = depth < 0.35 ? 'blur(1px)' : '';
-        node.style.zIndex = String(Math.round(s * 100));
+        const zi = String(Math.round(s * 20)); // only re-stack when the order really changes
+        if (node.style.zIndex !== zi) node.style.zIndex = zi;
       });
     };
     const loop = () => {
@@ -84,13 +91,14 @@ function SkillSphere() {
     else raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
+      ro.disconnect();
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerleave', onLeave);
     };
   }, [inView, points]);
 
   return (
-    <div ref={wrap} className="relative mx-auto aspect-square w-full max-w-[480px] select-none" aria-hidden>
+    <div ref={wrap} className="relative mx-auto aspect-square w-full max-w-[680px] select-none" aria-hidden>
       <div className="absolute inset-[12%] rounded-full bg-[radial-gradient(circle,rgba(95,227,192,0.13),transparent_65%)]" />
       <div className="absolute left-1/2 top-1/2">
         {items.map((it, i) => (
@@ -99,7 +107,7 @@ function SkillSphere() {
             ref={(n) => {
               tags.current[i] = n;
             }}
-            className="absolute left-0 top-0 whitespace-nowrap rounded-full border bg-ink-950/60 px-3 py-1 text-[12.5px] font-medium will-change-transform"
+            className="absolute left-0 top-0 whitespace-nowrap rounded-full border bg-ink-950/60 px-3.5 py-1.5 text-[13px] font-medium will-change-transform sm:text-[15px]"
             style={{ color: it.color, borderColor: `${it.color}40`, background: `${it.color}12` }}
           >
             {it.label}
@@ -115,7 +123,7 @@ export default function Skills() {
     <section id="skills" data-formation="1" data-o="0.2" data-x="0.45" className="section">
       <div className="container-x">
         <SectionHeading index="05" label="Skills" title={<>A data-first <span className="text-gradient">toolbox.</span></>} intro="Hover or drag the sphere to spin it." />
-        <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
+        <div className="grid items-center gap-12 lg:grid-cols-[1.35fr_1fr]">
           <Reveal>
             <SkillSphere />
           </Reveal>

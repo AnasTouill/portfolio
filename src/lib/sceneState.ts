@@ -1,6 +1,9 @@
 /** Tiny shared store between the DOM and the WebGL scene (no React re-renders on every frame). */
 type Listener = () => void;
 
+/** Seconds from the curtain lift to the big-bang detonation (DOM flash and WebGL explosion share it). */
+export const DETONATE = 0.35;
+
 export const sceneState = {
   /** first WebGL frame rendered (or WebGL unavailable) */
   ready: false,

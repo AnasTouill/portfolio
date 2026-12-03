@@ -65,7 +65,7 @@ export default function Nav() {
         <div className="container-x pt-4">
           <nav
             className={`flex items-center justify-between rounded-2xl border px-3 py-2.5 transition-colors duration-500 sm:px-4 ${
-              scrolled || open ? 'border-white/10 bg-ink-900/70 backdrop-blur-xl' : 'border-transparent bg-transparent'
+              scrolled || open ? 'border-white/10 bg-ink-900/[0.88]' : 'border-transparent bg-transparent'
             }`}
             aria-label="Main"
           >
@@ -114,7 +114,7 @@ export default function Nav() {
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed inset-0 z-40 bg-ink-950/95 backdrop-blur-xl lg:hidden"
+            className="fixed inset-0 z-40 bg-ink-950/[0.97] lg:hidden"
             initial={{ clipPath: 'circle(0% at 100% 0%)' }}
             animate={{ clipPath: 'circle(150% at 100% 0%)' }}
             exit={{ clipPath: 'circle(0% at 100% 0%)' }}

@@ -85,7 +85,7 @@ html {
   }
   /* solid-ish dark cards: text stays readable over the particle background */
   .glass {
-    @apply border border-white/[0.12] bg-ink-900/80 backdrop-blur-md;
+    @apply border border-white/[0.12] bg-ink-900/[0.86];
   }
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-ink-850/80 px-3 py-1 text-[13.5px] font-medium text-white/90;
@@ -97,7 +97,7 @@ html {
     @apply relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-mint-300 px-6 py-3 font-medium text-ink-950 transition-[box-shadow,transform,background-color] duration-300 hover:bg-mint-200 hover:shadow-[0_10px_40px_-8px_rgba(134,239,211,0.65)] active:scale-[0.98];
   }
   .btn-ghost {
-    @apply inline-flex items-center gap-2 rounded-full border border-white/20 bg-ink-900/70 px-5 py-3 font-medium text-white backdrop-blur transition duration-300 hover:border-white/40 hover:bg-ink-800;
+    @apply inline-flex items-center gap-2 rounded-full border border-white/20 bg-ink-900/80 px-5 py-3 font-medium text-white transition duration-300 hover:border-white/40 hover:bg-ink-800;
   }
   .icon-btn {
     @apply grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-ink-900/70 text-white/90 transition hover:border-mint-300/60 hover:text-mint-200;
@@ -303,6 +303,286 @@ html {
 .animate-hop {
   animation: hop 1.7s cubic-bezier(0.3, 0, 0.3, 1) infinite;
   transform-origin: bottom center;
+}
+
+/* slow zoom on gallery images (compositor-only) */
+@keyframes ken-burns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+.ken-burns {
+  animation: ken-burns 6s linear forwards;
+  will-change: transform;
+}
+
+/* ---------- Big Bang intro: transform + opacity only, so it runs on the compositor ---------- */
+.bb {
+  position: fixed;
+  inset: 0;
+  z-index: 101; /* above the preloader curtain: the implosion plays on the loading screen */
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  animation: bb-out 0.5s ease-out 2.2s forwards;
+}
+.bb-shake {
+  position: absolute;
+  inset: 0;
+  animation: bb-shake 0.55s ease-out var(--d) both;
+}
+.bb-full {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+/* centred box of size --w × --h */
+.bb-c {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--w);
+  height: var(--h, var(--w));
+  margin: calc(var(--h, var(--w)) / -2) 0 0 calc(var(--w) / -2);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.bb-veil {
+  background: radial-gradient(circle at 50% 50%, transparent 8%, rgba(2, 4, 10, 0.75) 55%);
+  animation: bb-veil calc(var(--d) + 0.4s) linear both;
+}
+.bb-implode {
+  --w: 150vmax;
+  animation: bb-implode var(--d) cubic-bezier(0.6, 0, 0.9, 0.5) both;
+}
+.bb-ring-in {
+  --w: 60vmax;
+  background: radial-gradient(closest-side, transparent 88%, rgba(134, 239, 211, 0.75) 95%, transparent 100%);
+  animation: bb-ring-in var(--d) cubic-bezier(0.7, 0, 0.9, 0.4) both;
+}
+.bb-core {
+  --w: 260px;
+  background: radial-gradient(closest-side, #fff 9%, rgba(255, 255, 255, 0.85) 16%, rgba(190, 255, 236, 0.45) 34%, rgba(134, 239, 211, 0.15) 60%, transparent);
+  animation: bb-core calc(var(--d) + 0.8s) ease-out both;
+}
+.bb-bloom {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 250, 235, 0.95), rgba(134, 239, 211, 0.55) 18%, rgba(122, 162, 255, 0.25) 38%, transparent 65%);
+  animation: bb-bloom 1.4s ease-out var(--d) both;
+}
+.bb-flash {
+  background: #fff;
+  animation: bb-flash 0.55s ease-out var(--d) both;
+}
+.bb-streak {
+  --w: 130vw;
+  --h: 90px;
+  background:
+    linear-gradient(90deg, transparent, rgba(122, 162, 255, 0.7) 22%, #fff 50%, rgba(122, 162, 255, 0.7) 78%, transparent) center / 100% 3px no-repeat,
+    radial-gradient(closest-side, rgba(134, 239, 211, 0.45), rgba(122, 162, 255, 0.15) 55%, transparent);
+  animation: bb-streak 1.2s ease-out var(--d) both;
+}
+.bb-warp {
+  --w: 150vmax;
+  animation: bb-warp 1.3s cubic-bezier(0.1, 0.6, 0.3, 1) var(--d) both;
+}
+.bb-warp.slow {
+  animation-duration: 1.8s;
+  animation-delay: calc(var(--d) + 0.04s);
+}
+.bb-neb {
+  --w: 100vmax;
+  --h: 70vmax;
+  background: radial-gradient(closest-side, rgba(var(--c), 0.4), rgba(var(--c), 0.12) 55%, transparent);
+  animation: bb-neb 2.1s ease-out calc(var(--d) + 0.05s) both;
+}
+.bb-wave {
+  --w: 30vmax;
+  background: radial-gradient(closest-side, transparent 84%, rgba(var(--c), 0.35) 90%, rgba(var(--c), 0.95) 95%, rgba(var(--c), 0.3) 98%, transparent 100%);
+  animation: bb-wave 1.7s cubic-bezier(0.16, 1, 0.3, 1) var(--d) both;
+}
+.bb-wave.flat {
+  animation-name: bb-wave-flat;
+  animation-duration: 1.4s;
+}
+
+@keyframes bb-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes bb-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: translate3d(-14px, 9px, 0);
+  }
+  30% {
+    transform: translate3d(12px, -11px, 0);
+  }
+  48% {
+    transform: translate3d(-8px, 7px, 0);
+  }
+  66% {
+    transform: translate3d(5px, -4px, 0);
+  }
+  84% {
+    transform: translate3d(-2px, 2px, 0);
+  }
+}
+@keyframes bb-veil {
+  0% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes bb-implode {
+  0% {
+    transform: scale(1.25) rotate(-25deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.9;
+  }
+  99% {
+    transform: scale(0.03) rotate(20deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.03) rotate(20deg);
+    opacity: 0;
+  }
+}
+@keyframes bb-ring-in {
+  0% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+  99% {
+    transform: scale(0.02);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+@keyframes bb-core {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(0.32);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(0.12);
+  }
+  46% {
+    transform: scale(2.4);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(4.5);
+    opacity: 0;
+  }
+}
+@keyframes bb-bloom {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  15% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+@keyframes bb-flash {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes bb-streak {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  18% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1.15) scaleY(0.6);
+    opacity: 0;
+  }
+}
+@keyframes bb-warp {
+  0% {
+    transform: scale(0.04);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+@keyframes bb-neb {
+  0% {
+    transform: scale(0.15) rotate(0deg);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(1) rotate(calc(var(--r) * 0.4));
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.5) rotate(var(--r));
+    opacity: 0;
+  }
+}
+@keyframes bb-wave {
+  0% {
+    transform: scale(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(6);
+    opacity: 0;
+  }
+}
+@keyframes bb-wave-flat {
+  0% {
+    transform: scale(0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(7, 1.5);
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
