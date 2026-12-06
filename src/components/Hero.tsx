@@ -1,11 +1,40 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Download, Github, Mail, Trophy } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PROFILE } from '../data/profile';
+import { DUR, EASE as E, prefersReducedMotion, STAGGER } from '../lib/motion';
+import { scrollState } from '../lib/smoothScroll';
+import { addTick, ORDER } from '../lib/ticker';
 import { useIntroDone } from '../lib/useSceneState';
 import { LinkedinIcon, Magnetic } from './ui';
 
-const EASE = [0.16, 1, 0.3, 1] as const;
+const EASE = E.out;
+
+/** As the hero scrolls away its content lags behind the page and dims, so the next section takes over. */
+function useScrollOut<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || prefersReducedMotion()) return;
+    let last = -1;
+    const off = addTick(() => {
+      const vh = window.innerHeight;
+      const p = Math.min(1, Math.max(0, scrollState.y / (vh * 0.95)));
+      if (Math.abs(p - last) < 0.0005) return;
+      last = p;
+      if (p >= 1) {
+        el.style.visibility = 'hidden';
+        return;
+      }
+      const fade = p < 0.12 ? 0 : (p - 0.12) / 0.88;
+      el.style.visibility = '';
+      el.style.transform = p > 0 ? `translate3d(0,${(scrollState.y * 0.32).toFixed(1)}px,0)` : '';
+      el.style.opacity = p > 0 ? String(1 - fade * fade * (3 - 2 * fade)) : '';
+    }, ORDER.dom);
+    return off;
+  }, []);
+  return ref;
+}
 
 function SplitName({ text, start, delay, gradient = false }: { text: string; start: boolean; delay: number; gradient?: boolean }) {
   if (gradient) {
@@ -16,7 +45,7 @@ function SplitName({ text, start, delay, gradient = false }: { text: string; sta
           className="text-gradient inline-block pr-[0.04em]"
           initial={{ y: '110%', rotate: 4, opacity: 0 }}
           animate={start ? { y: '0%', rotate: 0, opacity: 1 } : undefined}
-          transition={{ duration: 1.2, ease: EASE, delay }}
+          transition={{ duration: DUR.slow, ease: EASE, delay }}
         >
           {text}
         </motion.span>
@@ -31,7 +60,7 @@ function SplitName({ text, start, delay, gradient = false }: { text: string; sta
           className="inline-block"
           initial={{ y: '110%', rotate: 6, opacity: 0 }}
           animate={start ? { y: '0%', rotate: 0, opacity: 1 } : undefined}
-          transition={{ duration: 1.1, ease: EASE, delay: delay + i * 0.045 }}
+          transition={{ duration: 1.1, ease: EASE, delay: delay + i * STAGGER.letter }}
         >
           {ch}
         </motion.span>
@@ -65,7 +94,7 @@ function RotatingWord({ words }: { words: string[] }) {
 }
 
 /** A tiny notebook cell that types itself: a data-flavoured hello. */
-function NotebookCell({ start }: { start: boolean }) {
+function NotebookCell({ start, delay }: { start: boolean; delay: number }) {
   const lines = [
     { k: 'in', t: 'anas.focus' },
     { k: 'out', t: "['machine learning', 'data analysis', 'LLM apps']" },
@@ -80,14 +109,21 @@ function NotebookCell({ start }: { start: boolean }) {
       setN(full.length);
       return;
     }
+    // starts typing once the cell has faded in
     let i = 0;
-    const id = window.setInterval(() => {
-      i += 1;
-      setN(i);
-      if (i >= full.length) window.clearInterval(id);
-    }, 28);
-    return () => window.clearInterval(id);
-  }, [start, full.length]);
+    let id = 0;
+    const wait = window.setTimeout(() => {
+      id = window.setInterval(() => {
+        i += 1;
+        setN(i);
+        if (i >= full.length) window.clearInterval(id);
+      }, 28);
+    }, delay * 1000);
+    return () => {
+      window.clearTimeout(wait);
+      window.clearInterval(id);
+    };
+  }, [start, full.length, delay]);
   let remaining = n;
   return (
     <div className="glass w-[340px] rounded-2xl p-4 font-mono text-[12px] leading-6">
@@ -117,17 +153,19 @@ function NotebookCell({ start }: { start: boolean }) {
 
 export default function Hero() {
   const start = useIntroDone();
+  const content = useScrollOut<HTMLDivElement>();
+  // delays are seconds after the detonation: the name rises out of the blast, the rest follows it
   const fade = (delay: number) => ({
     initial: { opacity: 0, y: 18 },
     animate: start ? { opacity: 1, y: 0 } : undefined,
-    transition: { duration: 0.9, ease: EASE, delay: delay + 0.9 }, // after the big bang
+    transition: { duration: DUR.base, ease: EASE, delay },
   });
 
   return (
     <section id="home" data-formation="0" className="relative flex min-h-[100svh] items-center pb-24 pt-28">
-      <div className="container-x w-full">
+      <div ref={content} className="container-x w-full">
         <div className="max-w-3xl">
-          <motion.div {...fade(0.05)} className="chip chip-mint mb-7 w-fit">
+          <motion.div {...fade(0.3)} className="chip chip-mint mb-7 w-fit">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
@@ -136,19 +174,19 @@ export default function Hero() {
           </motion.div>
 
           <h1 className="font-display text-[clamp(3.6rem,11vw,8.6rem)] font-bold leading-[0.9] tracking-[-0.045em] text-white" aria-label={PROFILE.name}>
-            <SplitName text={PROFILE.first} start={start} delay={1.0} />
-            <SplitName text={PROFILE.last} start={start} delay={1.22} gradient />
+            <SplitName text={PROFILE.first} start={start} delay={0.38} />
+            <SplitName text={PROFILE.last} start={start} delay={0.52} gradient />
           </h1>
 
-          <motion.p {...fade(0.55)} className="mt-8 font-display text-2xl text-white/85 md:text-[2rem]">
+          <motion.p {...fade(0.8)} className="mt-8 font-display text-2xl text-white/85 md:text-[2rem]">
             I build <RotatingWord words={PROFILE.builds} />
           </motion.p>
 
-          <motion.p {...fade(0.7)} className="mt-5 max-w-xl text-lg leading-relaxed text-white/82 [text-shadow:0_2px_14px_rgba(5,7,13,0.95)]">
+          <motion.p {...fade(0.9)} className="mt-5 max-w-xl text-lg leading-relaxed text-white/82 [text-shadow:0_2px_14px_rgba(5,7,13,0.95)]">
             {PROFILE.intro}
           </motion.p>
 
-          <motion.div {...fade(0.85)} className="mt-10 flex flex-wrap items-center gap-3">
+          <motion.div {...fade(1.0)} className="mt-10 flex flex-wrap items-center gap-3">
             <Magnetic>
               <a href="#ain-mizu" className="btn-primary">
                 Explore my work <ArrowRight size={17} />
@@ -172,7 +210,7 @@ export default function Hero() {
             </div>
           </motion.div>
 
-          <motion.a {...fade(1)} href="#ain-mizu" className="chip mt-8 w-fit !text-sm sm:hidden">
+          <motion.a {...fade(1.1)} href="#ain-mizu" className="chip mt-8 w-fit !text-sm sm:hidden">
             <Trophy size={14} className="text-ember-400" /> KIZUNA 2026 finalist · top 10 of 115
           </motion.a>
         </div>
@@ -180,17 +218,17 @@ export default function Hero() {
 
       <motion.a
         href="#ain-mizu"
-        {...fade(1.05)}
+        {...fade(1.1)}
         className="glass absolute bottom-8 left-1/2 hidden -translate-x-1/2 items-center gap-3 rounded-full px-4 py-2 text-sm text-white/88 transition hover:text-white sm:flex lg:left-auto lg:right-[max(1.5rem,calc((100vw-80rem)/2+2rem))] lg:translate-x-0"
       >
         <Trophy size={15} className="text-ember-400" /> KIZUNA 2026 finalist · top 10 of 115 teams
       </motion.a>
 
-      <motion.div {...fade(1.2)} className="absolute bottom-[5.5rem] right-[max(1.5rem,calc((100vw-80rem)/2+2rem))] hidden xl:block">
-        <NotebookCell start={start} />
+      <motion.div {...fade(1.25)} className="absolute bottom-[5.5rem] right-[max(1.5rem,calc((100vw-80rem)/2+2rem))] hidden xl:block">
+        <NotebookCell start={start} delay={1.6} />
       </motion.div>
 
-      <motion.div {...fade(1.3)} className="absolute bottom-8 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 lg:flex" aria-hidden>
+      <motion.div {...fade(1.4)} className="absolute bottom-8 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 lg:flex" aria-hidden>
         <div className="flex h-9 w-5 justify-center rounded-full border border-white/25 pt-1.5">
           <span className="h-1.5 w-1 animate-scroll-dot rounded-full bg-white/70" />
         </div>

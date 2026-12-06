@@ -4,6 +4,8 @@ import { gaussian, mulberry32 } from '../lib/rng';
  * Five point-cloud "formations" the background morphs between while scrolling:
  * 0 neural sphere · 1 k-means clusters (+ outliers) · 2 NDMI crop fields with canals
  * 3 pipeline helix · 4 spiral galaxy. Particle i keeps its index in every formation.
+ * The particle order is shuffled at the end, so any prefix (drawArrays with a smaller count) is an
+ * even sample of every formation: the renderer can thin the cloud on slow devices without holes.
  */
 export const FORMATION_COUNT = 5;
 
@@ -194,5 +196,30 @@ export function buildFormations(n: number, seed = 20261121): Formations {
     rand[i] = r();
     scale[i] = (0.55 + r() * 1.05) * (r() < 0.03 ? 2.1 : 1);
   }
-  return { positions, colors, rand, scale };
+
+  // Fisher-Yates over particle indices, applied to every attribute
+  const order = new Uint32Array(n);
+  for (let i = 0; i < n; i++) order[i] = i;
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    const t = order[i];
+    order[i] = order[j];
+    order[j] = t;
+  }
+  const permute3 = (src: Float32Array) => {
+    const out = new Float32Array(src.length);
+    for (let i = 0; i < n; i++) {
+      const o = order[i] * 3;
+      out[i * 3] = src[o];
+      out[i * 3 + 1] = src[o + 1];
+      out[i * 3 + 2] = src[o + 2];
+    }
+    return out;
+  };
+  const permute1 = (src: Float32Array) => {
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) out[i] = src[order[i]];
+    return out;
+  };
+  return { positions: positions.map(permute3), colors: colors.map(permute3), rand: permute1(rand), scale: permute1(scale) };
 }

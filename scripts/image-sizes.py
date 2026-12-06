@@ -8,7 +8,8 @@ import subprocess
 from pathlib import Path
 
 IMG = Path(__file__).resolve().parent.parent / "public" / "img"
-JOBS = [("projects/*.webp", [480, 1280]), ("cert-*.jpg", [480]), ("photo.jpg", [480])]
+# portrait.480.webp is written together with the relit portrait (it keeps the alpha channel)
+JOBS = [("projects/*.webp", [480, 1280]), ("cert-*.jpg", [480])]
 
 ff = shutil.which("ffmpeg")
 if not ff:

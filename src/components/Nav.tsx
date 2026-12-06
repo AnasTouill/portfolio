@@ -2,13 +2,24 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Download, Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NAV, PROFILE } from '../data/profile';
-import { lockScroll, scrollToId } from '../lib/smoothScroll';
+import { EASE } from '../lib/motion';
+import { lockScroll, scrollState, scrollToId } from '../lib/smoothScroll';
+import { addTick, ORDER } from '../lib/ticker';
+import { useIntroDone } from '../lib/useSceneState';
 
 export default function Nav() {
   const [active, setActive] = useState('home');
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const introDone = useIntroDone();
+  // the bar glides in once, a beat after the detonation; afterwards it reacts quickly
+  const [entered, setEntered] = useState(false);
+  useEffect(() => {
+    if (!introDone) return;
+    const id = window.setTimeout(() => setEntered(true), 2000);
+    return () => window.clearTimeout(id);
+  }, [introDone]);
 
   // highlight the section in the middle of the screen
   useEffect(() => {
@@ -24,19 +35,21 @@ export default function Nav() {
     return () => io.disconnect();
   }, []);
 
-  // hide while scrolling down, show while scrolling up
+  // hide while scrolling down, show while scrolling up (read from the shared ticker, state only changes on flips)
   useEffect(() => {
-    let last = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      setScrolled(y > 24);
+    let last = scrollState.y;
+    let wasScrolled = false;
+    let wasHidden = false;
+    return addTick(() => {
+      const y = scrollState.y;
+      const sc = y > 24;
+      if (sc !== wasScrolled) setScrolled((wasScrolled = sc));
       if (Math.abs(y - last) > 6) {
-        setHidden(y > last && y > 240);
+        const h = y > last && y > 240;
+        if (h !== wasHidden) setHidden((wasHidden = h));
         last = y;
       }
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    }, ORDER.dom);
   }, []);
 
   useEffect(() => {
@@ -59,8 +72,9 @@ export default function Nav() {
     <>
       <motion.header
         className="fixed inset-x-0 top-0 z-50"
-        animate={{ y: hidden && !open ? -96 : 0 }}
-        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        initial={{ y: -96, opacity: 0 }}
+        animate={{ y: !introDone || (hidden && !open) ? -96 : 0, opacity: introDone ? 1 : 0 }}
+        transition={entered ? { duration: 0.45, ease: EASE.out } : { duration: 1.1, ease: EASE.out, delay: 0.8 }}
       >
         <div className="container-x pt-4">
           <nav
@@ -118,7 +132,7 @@ export default function Nav() {
             initial={{ clipPath: 'circle(0% at 100% 0%)' }}
             animate={{ clipPath: 'circle(150% at 100% 0%)' }}
             exit={{ clipPath: 'circle(0% at 100% 0%)' }}
-            transition={{ duration: 0.6, ease: [0.76, 0, 0.24, 1] }}
+            transition={{ duration: 0.6, ease: EASE.inOut }}
           >
             <ul className="container-x flex h-full flex-col justify-center gap-2">
               {NAV.map((n, i) => (

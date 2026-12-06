@@ -3,7 +3,7 @@ import { ArrowUpRight, Check, Copy, Download, Github, Mail } from 'lucide-react'
 import { useState } from 'react';
 import { LANGUAGES, PROFILE } from '../data/profile';
 import { scrollToTop } from '../lib/smoothScroll';
-import { LinkedinIcon, Magnetic, Reveal } from './ui';
+import { LinkedinIcon, Magnetic, Reveal, Scramble, SplitReveal } from './ui';
 
 export function Contact() {
   const [copied, setCopied] = useState(false);
@@ -24,14 +24,14 @@ export function Contact() {
           <div className="flex items-center justify-center gap-3 font-mono text-xs uppercase tracking-[0.28em] text-mint-300">
             <span>07</span>
             <span className="h-px w-10 bg-mint-300/50" />
-            <span className="text-white/75">Contact</span>
+            <Scramble text="Contact" className="text-white/75" delay={0.1} />
           </div>
         </Reveal>
-        <Reveal delay={0.08}>
-          <h2 className="mx-auto mt-6 max-w-5xl font-display text-[clamp(2.8rem,8vw,6.5rem)] font-semibold leading-[0.95] tracking-[-0.035em] text-white">
+        <h2 className="mx-auto mt-6 max-w-5xl font-display text-[clamp(2.8rem,8vw,6.5rem)] font-semibold leading-[0.95] tracking-[-0.035em] text-white">
+          <SplitReveal tilt delay={0.1}>
             Let&rsquo;s build something <span className="text-gradient">with data.</span>
-          </h2>
-        </Reveal>
+          </SplitReveal>
+        </h2>
         <Reveal delay={0.14}>
           <p className="mx-auto mt-6 max-w-xl text-lg text-white/80">Have a project, a role or a dataset in mind? My inbox is open.</p>
         </Reveal>

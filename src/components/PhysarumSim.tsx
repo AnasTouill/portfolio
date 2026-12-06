@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { addTick, ORDER } from '../lib/ticker';
 import { mulberry32 } from '../lib/rng';
 
 /**
@@ -998,28 +999,12 @@ export default function PhysarumSim() {
       return () => ro.disconnect();
     }
 
-    let raf = 0;
-    let last = 0;
     let skip = false;
-    let visible = false;
     let started = false;
-    // the story starts when the card scrolls into view
-    const io = new IntersectionObserver(
-      ([e]) => {
-        visible = e.isIntersecting;
-        if (visible && !started) {
-          started = true;
-          t = 0;
-        }
-      },
-      { threshold: 0.25 },
-    );
-    io.observe(cv);
-    const loop = (now: number) => {
-      raf = requestAnimationFrame(loop);
-      const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
-      last = now;
-      if (!visible || document.hidden) return; // idle off-screen
+    let off: (() => void) | null = null;
+    // on the shared ticker, and only while the card is on screen (no idle loop off-screen)
+    const tick = (_now: number, dt: number) => {
+      if (document.hidden) return;
       t += dt;
       if (t >= T_FADE) t = 0;
       report();
@@ -1028,11 +1013,27 @@ export default function PhysarumSim() {
       if (skip) return;
       draw(t);
     };
+    // the story starts when the card scrolls into view
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          if (!started) {
+            started = true;
+            t = 0;
+          }
+          if (!off) off = addTick(tick, ORDER.dom);
+        } else if (off) {
+          off();
+          off = null;
+        }
+      },
+      { threshold: 0.25 },
+    );
+    io.observe(cv);
     report();
     draw(t);
-    raf = requestAnimationFrame(loop);
     return () => {
-      cancelAnimationFrame(raf);
+      off?.();
       io.disconnect();
       ro.disconnect();
     };

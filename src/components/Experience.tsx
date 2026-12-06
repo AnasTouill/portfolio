@@ -2,6 +2,7 @@ import { motion, useScroll, useSpring } from 'framer-motion';
 import { Briefcase, GraduationCap } from 'lucide-react';
 import { useRef } from 'react';
 import { EXPERIENCE } from '../data/profile';
+import { EASE } from '../lib/motion';
 import { Reveal, SectionHeading } from './ui';
 
 export default function Experience() {
@@ -31,8 +32,17 @@ export default function Experience() {
                     transition={{ type: 'spring', stiffness: 300, damping: 20 }}
                   >
                     <Icon size={17} />
+                    {/* one ring of light leaves the node as it lights up */}
+                    <motion.span
+                      className="pointer-events-none absolute inset-0 rounded-full border border-mint-300/70"
+                      initial={{ scale: 1, opacity: 0 }}
+                      whileInView={{ scale: [1, 2.1], opacity: [0.8, 0] }}
+                      viewport={{ once: true, amount: 0.8 }}
+                      transition={{ duration: 1.3, ease: EASE.out, delay: 0.2 }}
+                      aria-hidden
+                    />
                   </motion.span>
-                  <Reveal delay={i * 0.05}>
+                  <Reveal delay={0.08 + i * 0.05} x={40} y={10}>
                     <div className="glass rounded-2xl p-6 md:p-7">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>

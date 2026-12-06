@@ -80,8 +80,13 @@ html {
     left: 50%;
     width: min(80rem, 92%);
     height: 1px;
-    transform: translateX(-50%);
+    transform: translateX(-50%) scaleX(0);
     background: linear-gradient(90deg, transparent, rgba(134, 239, 211, 0.28), rgba(122, 162, 255, 0.22), transparent);
+    transition: transform 1.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  /* draws itself from the centre the first time the section is reached (see useSectionLines) */
+  .section.is-inview::before {
+    transform: translateX(-50%) scaleX(1);
   }
   /* solid-ish dark cards: text stays readable over the particle background */
   .glass {
@@ -107,6 +112,7 @@ html {
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    text-shadow: none; /* a dark shadow would paint over the clipped gradient and muddy it */
   }
   .bullets {
     @apply grid gap-3 text-[16px] leading-relaxed text-white/85;
@@ -157,8 +163,7 @@ html {
 
 /* tilt cards: light that follows the cursor */
 .tilt-card {
-  position: relative;
-  will-change: transform; /* no preserve-3d: it would switch off backdrop blur inside the card */
+  position: relative; /* no preserve-3d: it would switch off backdrop blur inside the card; will-change is set only while hovered */
 }
 .tilt-card .spotlight {
   pointer-events: none;
@@ -185,6 +190,10 @@ html {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
+.marquee-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.45);
+}
 .marquee-mask {
   mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
   -webkit-mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
@@ -237,74 +246,6 @@ html {
   }
 }
 
-/* The Final Wish particles + hop */
-@keyframes rise {
-  0% {
-    transform: translateY(0);
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-300px);
-    opacity: 0;
-  }
-}
-@keyframes fall {
-  0% {
-    transform: translate(0, 0);
-    opacity: 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-30px, 360px);
-    opacity: 0.2;
-  }
-}
-@keyframes drift {
-  0%,
-  100% {
-    transform: translate(0, 0);
-    opacity: 0.2;
-  }
-  50% {
-    transform: translate(14px, -18px);
-    opacity: 1;
-  }
-}
-@keyframes hop {
-  0%,
-  55%,
-  100% {
-    transform: translateY(0) scaleY(1);
-  }
-  60% {
-    transform: translateY(0) scaleY(0.88);
-  }
-  75% {
-    transform: translateY(-34px) scaleY(1.05);
-  }
-  90% {
-    transform: translateY(0) scaleY(0.94);
-  }
-}
-.animate-rise {
-  animation: rise linear infinite;
-}
-.animate-fall {
-  animation: fall linear infinite;
-}
-.animate-drift {
-  animation: drift ease-in-out infinite;
-}
-.animate-hop {
-  animation: hop 1.7s cubic-bezier(0.3, 0, 0.3, 1) infinite;
-  transform-origin: bottom center;
-}
-
 /* slow zoom on gallery images (compositor-only) */
 @keyframes ken-burns {
   from {
@@ -319,270 +260,86 @@ html {
   will-change: transform;
 }
 
-/* ---------- Big Bang intro: transform + opacity only, so it runs on the compositor ---------- */
-.bb {
-  position: fixed;
-  inset: 0;
-  z-index: 101; /* above the preloader curtain: the implosion plays on the loading screen */
-  pointer-events: none;
-  overflow: hidden;
-  contain: strict;
-  animation: bb-out 0.5s ease-out 2.2s forwards;
+/* ---------- portrait: the photo lit by the scene instead of sitting on a card ---------- */
+/* a soft dark pocket so the particle field never crosses the silhouette */
+.portrait-shade {
+  background: radial-gradient(46% 44% at 50% 45%, rgba(5, 7, 13, 0.9), rgba(5, 7, 13, 0.55) 56%, transparent 80%);
 }
-.bb-shake {
-  position: absolute;
-  inset: 0;
-  animation: bb-shake 0.55s ease-out var(--d) both;
-}
-.bb-full {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  will-change: transform, opacity;
-}
-/* centred box of size --w × --h */
-.bb-c {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: var(--w);
-  height: var(--h, var(--w));
-  margin: calc(var(--h, var(--w)) / -2) 0 0 calc(var(--w) / -2);
-  opacity: 0;
-  will-change: transform, opacity;
-}
-.bb-veil {
-  background: radial-gradient(circle at 50% 50%, transparent 8%, rgba(2, 4, 10, 0.75) 55%);
-  animation: bb-veil calc(var(--d) + 0.4s) linear both;
-}
-.bb-implode {
-  --w: 150vmax;
-  animation: bb-implode var(--d) cubic-bezier(0.6, 0, 0.9, 0.5) both;
-}
-.bb-ring-in {
-  --w: 60vmax;
-  background: radial-gradient(closest-side, transparent 88%, rgba(134, 239, 211, 0.75) 95%, transparent 100%);
-  animation: bb-ring-in var(--d) cubic-bezier(0.7, 0, 0.9, 0.4) both;
-}
-.bb-core {
-  --w: 260px;
-  background: radial-gradient(closest-side, #fff 9%, rgba(255, 255, 255, 0.85) 16%, rgba(190, 255, 236, 0.45) 34%, rgba(134, 239, 211, 0.15) 60%, transparent);
-  animation: bb-core calc(var(--d) + 0.8s) ease-out both;
-}
-.bb-bloom {
-  background: radial-gradient(circle at 50% 50%, rgba(255, 250, 235, 0.95), rgba(134, 239, 211, 0.55) 18%, rgba(122, 162, 255, 0.25) 38%, transparent 65%);
-  animation: bb-bloom 1.4s ease-out var(--d) both;
-}
-.bb-flash {
-  background: #fff;
-  animation: bb-flash 0.55s ease-out var(--d) both;
-}
-.bb-streak {
-  --w: 130vw;
-  --h: 90px;
+/* light behind the head in the scene's colours, breathing slowly (compositor-only) */
+.portrait-nebula {
   background:
-    linear-gradient(90deg, transparent, rgba(122, 162, 255, 0.7) 22%, #fff 50%, rgba(122, 162, 255, 0.7) 78%, transparent) center / 100% 3px no-repeat,
-    radial-gradient(closest-side, rgba(134, 239, 211, 0.45), rgba(122, 162, 255, 0.15) 55%, transparent);
-  animation: bb-streak 1.2s ease-out var(--d) both;
+    radial-gradient(26% 21% at 50% 31%, rgba(122, 162, 255, 0.36), transparent 72%),
+    radial-gradient(30% 26% at 30% 60%, rgba(95, 227, 192, 0.18), transparent 72%),
+    radial-gradient(28% 26% at 74% 42%, rgba(177, 140, 255, 0.22), transparent 72%);
+  animation: nebula-breathe 9s ease-in-out infinite alternate;
 }
-.bb-warp {
-  --w: 150vmax;
-  animation: bb-warp 1.3s cubic-bezier(0.1, 0.6, 0.3, 1) var(--d) both;
+@keyframes nebula-breathe {
+  from {
+    opacity: 0.72;
+    transform: scale(0.97) rotate(-2deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.04) rotate(2deg);
+  }
 }
-.bb-warp.slow {
-  animation-duration: 1.8s;
-  animation-delay: calc(var(--d) + 0.04s);
+/* the figure dissolves into the background instead of ending on a hard edge */
+.portrait-figure {
+  -webkit-mask-image: linear-gradient(to bottom, #000 80%, rgba(0, 0, 0, 0.82) 90%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 80%, rgba(0, 0, 0, 0.82) 90%, transparent 100%);
 }
-.bb-neb {
-  --w: 100vmax;
-  --h: 70vmax;
-  background: radial-gradient(closest-side, rgba(var(--c), 0.4), rgba(var(--c), 0.12) 55%, transparent);
-  animation: bb-neb 2.1s ease-out calc(var(--d) + 0.05s) both;
+.portrait-light {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mix-blend-mode: screen;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
-.bb-wave {
-  --w: 30vmax;
-  background: radial-gradient(closest-side, transparent 84%, rgba(var(--c), 0.35) 90%, rgba(var(--c), 0.95) 95%, rgba(var(--c), 0.3) 98%, transparent 100%);
-  animation: bb-wave 1.7s cubic-bezier(0.16, 1, 0.3, 1) var(--d) both;
+.portrait-light-blob {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(closest-side, rgba(134, 239, 211, 0.2), rgba(122, 162, 255, 0.08) 46%, transparent 76%);
 }
-.bb-wave.flat {
-  animation-name: bb-wave-flat;
-  animation-duration: 1.4s;
+/* where the figure dissolves: a low haze of the scene's light */
+.portrait-haze {
+  /* centred inside its box and fully transparent before every edge, so it never shows a line */
+  background: radial-gradient(46% 40% at 50% 55%, rgba(95, 227, 192, 0.09), rgba(122, 162, 255, 0.04) 55%, transparent 100%);
+}
+.mote {
+  position: absolute;
+  border-radius: 9999px;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+  opacity: 0;
+  animation: mote ease-in-out infinite;
+}
+@keyframes mote {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.6);
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: var(--o);
+  }
+  100% {
+    transform: translate3d(var(--dx), var(--dy), 0) scale(1);
+    opacity: 0;
+  }
 }
 
-@keyframes bb-out {
-  to {
-    opacity: 0;
-  }
+/* intro readout: fades away as the accretion disk collapses */
+.preloader {
+  transition:
+    opacity 0.45s ease,
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
 }
-@keyframes bb-shake {
-  0%,
-  100% {
-    transform: none;
-  }
-  15% {
-    transform: translate3d(-14px, 9px, 0);
-  }
-  30% {
-    transform: translate3d(12px, -11px, 0);
-  }
-  48% {
-    transform: translate3d(-8px, 7px, 0);
-  }
-  66% {
-    transform: translate3d(5px, -4px, 0);
-  }
-  84% {
-    transform: translate3d(-2px, 2px, 0);
-  }
-}
-@keyframes bb-veil {
-  0% {
-    opacity: 0;
-  }
-  45% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes bb-implode {
-  0% {
-    transform: scale(1.25) rotate(-25deg);
-    opacity: 0;
-  }
-  35% {
-    opacity: 0.9;
-  }
-  99% {
-    transform: scale(0.03) rotate(20deg);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(0.03) rotate(20deg);
-    opacity: 0;
-  }
-}
-@keyframes bb-ring-in {
-  0% {
-    transform: scale(1.4);
-    opacity: 0;
-  }
-  99% {
-    transform: scale(0.02);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(0);
-    opacity: 0;
-  }
-}
-@keyframes bb-core {
-  0% {
-    transform: scale(0);
-    opacity: 0;
-  }
-  18% {
-    transform: scale(0.32);
-    opacity: 1;
-  }
-  30% {
-    transform: scale(0.12);
-  }
-  46% {
-    transform: scale(2.4);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(4.5);
-    opacity: 0;
-  }
-}
-@keyframes bb-bloom {
-  0% {
-    transform: scale(0.2);
-    opacity: 0;
-  }
-  15% {
-    transform: scale(1.2);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(2.3);
-    opacity: 0;
-  }
-}
-@keyframes bb-flash {
-  0% {
-    opacity: 0;
-  }
-  10% {
-    opacity: 0.85;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes bb-streak {
-  0% {
-    transform: scaleX(0);
-    opacity: 0;
-  }
-  18% {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scaleX(1.15) scaleY(0.6);
-    opacity: 0;
-  }
-}
-@keyframes bb-warp {
-  0% {
-    transform: scale(0.04);
-    opacity: 0;
-  }
-  8% {
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.25);
-    opacity: 0;
-  }
-}
-@keyframes bb-neb {
-  0% {
-    transform: scale(0.15) rotate(0deg);
-    opacity: 0;
-  }
-  30% {
-    transform: scale(1) rotate(calc(var(--r) * 0.4));
-    opacity: 0.85;
-  }
-  100% {
-    transform: scale(1.5) rotate(var(--r));
-    opacity: 0;
-  }
-}
-@keyframes bb-wave {
-  0% {
-    transform: scale(0);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(6);
-    opacity: 0;
-  }
-}
-@keyframes bb-wave-flat {
-  0% {
-    transform: scale(0, 0);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(7, 1.5);
-    opacity: 0;
-  }
+.preloader[data-out] {
+  opacity: 0;
+  transform: translateY(12px);
 }
 
 @media (prefers-reduced-motion: reduce) {

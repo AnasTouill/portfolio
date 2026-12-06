@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from 'react';
-import { sceneState, subscribe } from './sceneState';
+import { sceneState, stageAtLeast, subscribe, type Stage } from './sceneState';
 
-export function useIntroDone(): boolean {
-  return useSyncExternalStore(subscribe, () => sceneState.introDone);
+export function useStage(): Stage {
+  return useSyncExternalStore(subscribe, () => sceneState.stage);
 }
 
-export function useSceneReady(): boolean {
-  return useSyncExternalStore(subscribe, () => sceneState.ready);
+/** True from the detonation on: hero text, nav and scroll come alive. */
+export function useIntroDone(): boolean {
+  return useSyncExternalStore(subscribe, () => stageAtLeast('bang'));
 }
 
 export function useFormation(): number {

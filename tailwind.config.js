@@ -24,10 +24,8 @@ export default {
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       keyframes: {
-        marquee: { from: { transform: 'translate3d(0,0,0)' }, to: { transform: 'translate3d(-50%,0,0)' } },
         'spin-slow': { to: { transform: 'rotate(360deg)' } },
         'spin-rev': { to: { transform: 'rotate(-360deg)' } },
-        float: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-8px)' } },
         blink: { '0%,100%': { opacity: '1' }, '50%': { opacity: '0' } },
         'scroll-dot': {
           '0%': { transform: 'translateY(0)', opacity: '0' },
@@ -37,10 +35,8 @@ export default {
         dash: { to: { strokeDashoffset: '-20' } },
       },
       animation: {
-        marquee: 'marquee 48s linear infinite',
         'spin-slow': 'spin-slow 26s linear infinite',
         'spin-rev': 'spin-rev 38s linear infinite',
-        float: 'float 6s ease-in-out infinite',
         blink: 'blink 1s steps(1) infinite',
         'scroll-dot': 'scroll-dot 1.8s ease-in-out infinite',
         dash: 'dash 1.2s linear infinite',

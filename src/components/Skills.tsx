@@ -1,6 +1,9 @@
 import { useInView } from 'framer-motion';
 import { useEffect, useMemo, useRef } from 'react';
 import { SKILL_GROUPS, SOFT_SKILLS } from '../data/profile';
+import { prefersReducedMotion } from '../lib/motion';
+import { scrollState } from '../lib/smoothScroll';
+import { addTick, damp, ORDER } from '../lib/ticker';
 import { Reveal, SectionHeading } from './ui';
 
 /** Rotating 3D sphere of skills (projected in JS: crisp text, no WebGL context needed). Drag or hover to steer. */
@@ -29,25 +32,36 @@ function SkillSphere() {
     if (!inView) return;
     const el = wrap.current;
     if (!el) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = prefersReducedMotion();
     let ax = 1.2;
     let ay = 0.4;
-    let vx = 0.0012;
-    let vy = 0.0035;
-    let tvx = vx;
-    let tvy = vy;
-    let raf = 0;
-    const onMove = (e: PointerEvent) => {
+    // angular speeds in rad/s, so the spin is the same at 60, 120 or 144 Hz
+    const IDLE_X = 0.072;
+    const IDLE_Y = 0.21;
+    let vx = IDLE_X;
+    let vy = IDLE_Y;
+    let tvx = IDLE_X;
+    let tvy = IDLE_Y;
+    // document position measured on enter; the live scroll gives the current one without layout reads
+    let box: { top: number; left: number; w: number; h: number } | null = null;
+    const onEnter = () => {
       const r = el.getBoundingClientRect();
-      const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
-      const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
-      tvy = dx * 0.03;
-      tvx = -dy * 0.03;
+      box = { top: r.top + scrollState.y, left: r.left, w: r.width, h: r.height };
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!box) onEnter();
+      const b = box!;
+      const dx = (e.clientX - (b.left + b.w / 2)) / b.w;
+      const dy = (e.clientY - (b.top - scrollState.y + b.h / 2)) / b.h;
+      tvy = dx * 1.8;
+      tvx = -dy * 1.8;
     };
     const onLeave = () => {
-      tvx = 0.0012;
-      tvy = 0.0035;
+      box = null;
+      tvx = IDLE_X;
+      tvy = IDLE_Y;
     };
+    el.addEventListener('pointerenter', onEnter);
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerleave', onLeave);
     // radius cached on resize: no layout reads inside the animation loop
@@ -79,19 +93,20 @@ function SkillSphere() {
         if (node.style.zIndex !== zi) node.style.zIndex = zi;
       });
     };
-    const loop = () => {
-      vx += (tvx - vx) * 0.05;
-      vy += (tvy - vy) * 0.05;
-      ax += vx;
-      ay += vy;
+    // scrolling gives the sphere a push, like the background and the keyword band
+    const tick = (_t: number, dt: number) => {
+      vx = damp(vx, tvx, 3, dt);
+      vy = damp(vy, tvy + scrollState.velocity * 0.00015, 3, dt);
+      ax += vx * dt;
+      ay += vy * dt;
       render();
-      raf = requestAnimationFrame(loop);
     };
+    const off = reduced ? null : addTick(tick, ORDER.dom);
     if (reduced) render();
-    else raf = requestAnimationFrame(loop);
     return () => {
-      cancelAnimationFrame(raf);
+      off?.();
       ro.disconnect();
+      el.removeEventListener('pointerenter', onEnter);
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerleave', onLeave);
     };

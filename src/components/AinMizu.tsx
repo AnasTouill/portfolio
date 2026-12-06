@@ -1,10 +1,11 @@
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { Award, BrainCircuit, Cpu, Droplets, Route, Satellite, Sun, Tags, Trophy } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { AIN_MIZU } from '../data/profile';
 import { Lightbox } from './Effects';
-import PhysarumSim from './PhysarumSim';
-import { Chip, Reveal, SectionHeading } from './ui';
+import { Chip, MaskReveal, Reveal, Scramble, SectionHeading, Stagger, StaggerItem } from './ui';
+
+const PhysarumSim = lazy(() => import('./PhysarumSim'));
 
 const ICONS = { see: Satellite, predict: BrainCircuit, classify: Tags, route: Route, power: Sun, act: Cpu } as const;
 const STEP_COLORS = ['#7aa2ff', '#b18cff', '#ffc37a', '#5fe3c0', '#ffd166', '#ff8fb1'];
@@ -56,7 +57,7 @@ function Cover({ onCert }: { onCert: () => void }) {
   const scale = useTransform(scrollYProgress, [0, 1], [1.07, 1]);
   const y = useTransform(scrollYProgress, [0, 1], ['-2%', '2%']);
   return (
-    <Reveal>
+    <MaskReveal>
       <div ref={ref} className="relative overflow-hidden rounded-[2rem] border border-white/10 shadow-[0_50px_140px_-50px_rgba(95,227,192,0.45)]">
         {/* whole image always visible (16:9); on phones the text sits under it instead of on top */}
         <div className="relative aspect-video overflow-hidden">
@@ -92,7 +93,7 @@ function Cover({ onCert }: { onCert: () => void }) {
           </div>
         </div>
       </div>
-    </Reveal>
+    </MaskReveal>
   );
 }
 
@@ -115,19 +116,17 @@ export default function AinMizu() {
 
         <div className="mt-16 grid gap-10 lg:grid-cols-[1fr_1.25fr] lg:gap-14">
           <div>
-            <Reveal>
-              <div className="grid grid-cols-2 gap-3">
-                {AIN_MIZU.meaning.map((m) => (
-                  <div key={m.word} className="glass rounded-2xl p-5">
-                    <div className="font-display text-4xl font-semibold text-white" lang={m.word === 'Ain' ? 'ar' : 'ja'}>
-                      {m.script}
-                    </div>
-                    <div className="mt-3 font-display text-lg text-white/90">{m.word}</div>
-                    <div className="text-sm text-white/72">{m.note}</div>
+            <Stagger className="grid grid-cols-2 gap-3" stagger={0.12}>
+              {AIN_MIZU.meaning.map((m) => (
+                <StaggerItem kind="pop" key={m.word} className="glass rounded-2xl p-5">
+                  <div className="font-display text-4xl font-semibold text-white" lang={m.word === 'Ain' ? 'ar' : 'ja'}>
+                    {m.script}
                   </div>
-                ))}
-              </div>
-            </Reveal>
+                  <div className="mt-3 font-display text-lg text-white/90">{m.word}</div>
+                  <div className="text-sm text-white/72">{m.note}</div>
+                </StaggerItem>
+              ))}
+            </Stagger>
 
             <Reveal delay={0.1}>
               <p className="mt-8 text-lg leading-relaxed text-white/82">{AIN_MIZU.pitch}</p>
@@ -142,7 +141,9 @@ export default function AinMizu() {
           </div>
 
           <Reveal delay={0.1}>
-            <PhysarumSim />
+            <Suspense fallback={<div className="aspect-[360/264] w-full rounded-[1.75rem] border border-white/10 bg-[#04070d]" />}>
+              <PhysarumSim />
+            </Suspense>
             <p className="mt-3 text-sm leading-relaxed text-white/70">
               From nature to smart irrigation: like a slime mold (<em>Physarum polycephalum</em>) searching for food, Ain-Mizu grows toward the
               fields that need water, keeps only the shortest tubes and turns them into the pipe plan.
@@ -152,7 +153,9 @@ export default function AinMizu() {
 
         <div className="mt-20">
           <Reveal>
-            <h3 className="mb-6 font-mono text-xs uppercase tracking-[0.25em] text-white/70">How it works · from satellite to valve</h3>
+            <h3 className="mb-6 font-mono text-xs uppercase tracking-[0.25em] text-white/70">
+              <Scramble text="How it works · from satellite to valve" />
+            </h3>
           </Reveal>
           <Pipeline />
         </div>
@@ -170,11 +173,13 @@ export default function AinMizu() {
         </div>
 
         <Reveal className="mt-10">
-          <div className="flex flex-wrap gap-2">
+          <Stagger className="flex flex-wrap gap-2" stagger={0.035}>
             {AIN_MIZU.stack.map((t) => (
-              <Chip key={t}>{t}</Chip>
+              <StaggerItem as="span" kind="pop" key={t} className="inline-flex">
+                <Chip>{t}</Chip>
+              </StaggerItem>
             ))}
-          </div>
+          </Stagger>
           <p className="mt-4 text-sm text-white/65">Water and energy figures come from our simulations, not from field measurements.</p>
         </Reveal>
       </div>

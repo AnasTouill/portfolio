@@ -16,7 +16,7 @@ export const PROFILE = {
   github: 'https://github.com/AnasTouill',
   githubLabel: 'github.com/AnasTouill',
   cv: 'Anas_Touil_CV.pdf',
-  photo: 'img/photo.jpg',
+  photo: 'img/portrait.webp',
   intro:
     'Computer engineering student at ESPRIT, focused on data science and AI, and founding engineer at AboveAndBeyondAI.',
   builds: ['AI products', 'ML models', 'data pipelines', 'BI dashboards', 'full-stack platforms'],

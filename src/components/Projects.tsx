@@ -5,11 +5,15 @@ import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode 
 import { PROJECTS, type Project } from '../data/profile';
 import { Lightbox } from './Effects';
 import ProjectGallery, { type Slide } from './ProjectGallery';
-import { Chip, Reveal, SectionHeading } from './ui';
-import BarchaViz from './viz/BarchaViz';
-import OlistViz from './viz/OlistViz';
+import { Chip, MaskReveal, Reveal, Scramble, SectionHeading, SplitReveal, Stagger, StaggerItem } from './ui';
 
 const CityScene = lazy(() => import('../three/CityScene'));
+const OlistViz = lazy(() => import('./viz/OlistViz'));
+const BarchaViz = lazy(() => import('./viz/BarchaViz'));
+
+const demo = (node: ReactNode) => (
+  <Suspense fallback={<div className="grid h-full min-h-[240px] w-full place-items-center font-mono text-xs text-white/50">loading demo…</div>}>{node}</Suspense>
+);
 
 function CityViz() {
   const ref = useRef<HTMLDivElement>(null);
@@ -40,8 +44,8 @@ function CityViz() {
 
 /** Interactive demos that join the gallery as a slide. */
 const DEMOS: Record<string, () => ReactNode> = {
-  olist: () => <OlistViz />,
-  barchathon: () => <BarchaViz />,
+  olist: () => demo(<OlistViz />),
+  barchathon: () => demo(<BarchaViz />),
   urbantech: () => <CityViz />,
 };
 
@@ -130,6 +134,16 @@ function JourneyStrip({ journey, accent }: { journey: NonNullable<Project['journ
       </div>
       <ol className="relative mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
         <span className="absolute left-0 right-0 top-[7px] hidden h-px bg-white/15 lg:block" aria-hidden />
+        {/* the journey line draws itself across the steps */}
+        <motion.span
+          className="absolute left-0 right-0 top-[7px] hidden h-px origin-left lg:block"
+          style={{ background: `linear-gradient(90deg, ${accent}, ${accent}22)` }}
+          initial={{ scaleX: 0 }}
+          whileInView={{ scaleX: 1 }}
+          viewport={{ once: true, amount: 0.6 }}
+          transition={{ duration: 1.6, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
+          aria-hidden
+        />
         {journey.steps.map((s, k) => (
           <motion.li
             key={s.title}
@@ -172,10 +186,12 @@ function ProjectRow({ p, index }: { p: Project; index: number }) {
             <div className="flex items-center gap-3 font-mono text-[13px] text-white/70">
               <span style={{ color: p.accent }}>0{index + 1}</span>
               <span className="h-px w-8 bg-white/30" />
-              {p.period}
+              <Scramble text={p.period} delay={0.1} />
             </div>
             <h3 className="mt-3 font-display text-[2.1rem] font-semibold leading-[1.05] tracking-tight text-white md:text-5xl">
-              {p.title} <span className="text-white/35">/</span> <span className="text-gradient">{p.kicker}</span>
+              <SplitReveal delay={0.08}>
+                {p.title} <span className="text-white/35">/</span> <span className="text-gradient">{p.kicker}</span>
+              </SplitReveal>
             </h3>
           </div>
           {p.award && (
@@ -191,35 +207,35 @@ function ProjectRow({ p, index }: { p: Project; index: number }) {
         <Reveal className={`relative min-w-0 lg:col-span-8 ${flip ? 'lg:order-2' : ''}`}>
           {/* soft glow in the project's colour behind the gallery */}
           <div className="pointer-events-none absolute -inset-10 -z-10 rounded-[3rem] opacity-40" style={{ background: `radial-gradient(ellipse at 50% 60%, ${p.accent}55, transparent 68%)` }} aria-hidden />
-          <ProjectGallery slides={slides} accent={p.accent} badge={p.badge} />
+          <MaskReveal delay={0.05}>
+            <ProjectGallery slides={slides} accent={p.accent} badge={p.badge} />
+          </MaskReveal>
         </Reveal>
 
         <div className={`grid min-w-0 gap-5 lg:col-span-4 ${flip ? 'lg:order-1' : ''}`}>
           <Reveal>
             <p className="font-display text-[1.35rem] font-medium leading-snug text-white md:text-2xl">{p.summary}</p>
           </Reveal>
-          <Reveal delay={0.05}>
-            <ul className="grid gap-2.5">
-              {p.highlights.map((h) => (
-                <li key={h} className="flex items-start gap-3 rounded-xl border border-white/10 bg-ink-900/80 px-4 py-3 text-[15px] font-medium text-white/90">
-                  <Sparkles size={16} className="mt-0.5 shrink-0" style={{ color: p.accent }} />
-                  {h}
-                </li>
-              ))}
-            </ul>
-          </Reveal>
+          <Stagger as="ul" className="grid gap-2.5" delay={0.1}>
+            {p.highlights.map((h) => (
+              <StaggerItem as="li" kind="slide" key={h} className="flex items-start gap-3 rounded-xl border border-white/10 bg-ink-900/80 px-4 py-3 text-[15px] font-medium text-white/90">
+                <Sparkles size={16} className="mt-0.5 shrink-0" style={{ color: p.accent }} />
+                {h}
+              </StaggerItem>
+            ))}
+          </Stagger>
           {p.certificate && (
             <Reveal delay={0.08}>
               <ProjectCertificate cert={p.certificate} />
             </Reveal>
           )}
-          <Reveal delay={0.1}>
-            <div className="flex flex-wrap gap-2">
-              {p.tags.map((t) => (
-                <Chip key={t}>{t}</Chip>
-              ))}
-            </div>
-          </Reveal>
+          <Stagger className="flex flex-wrap gap-2" stagger={0.04} delay={0.15}>
+            {p.tags.map((t) => (
+              <StaggerItem as="span" kind="pop" key={t} className="inline-flex">
+                <Chip>{t}</Chip>
+              </StaggerItem>
+            ))}
+          </Stagger>
           <Reveal delay={0.12}>
             <Details p={p} />
           </Reveal>

@@ -1,26 +1,37 @@
-import { motion, useScroll, useSpring } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Component, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FORMATION_NAMES, emit, sceneState } from '../lib/sceneState';
 import { thumb } from '../lib/images';
-import { lockScroll } from '../lib/smoothScroll';
-import { useFormation, useParticleCount } from '../lib/useSceneState';
+import { lockScroll, scrollState } from '../lib/smoothScroll';
+import { addTick, damp, ORDER } from '../lib/ticker';
+import { useFormation, useIntroDone, useParticleCount } from '../lib/useSceneState';
 
-/** Thin gradient bar at the top that fills as the page is scrolled. */
+/** Thin gradient bar at the top that fills as the page is scrolled (in step with the smooth scroll). */
 export function ScrollProgress() {
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 28, mass: 0.3 });
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let p = 0;
+    let shown = -1;
+    return addTick((_t, dt) => {
+      p = damp(p, scrollState.progress, 12, dt);
+      if (Math.abs(p - shown) < 0.0005) return;
+      shown = p;
+      if (ref.current) ref.current.style.transform = `scaleX(${p.toFixed(4)})`;
+    }, ORDER.dom);
+  }, []);
   return (
-    <motion.div
+    <div
+      ref={ref}
       aria-hidden
       className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-gradient-to-r from-mint-300 via-azure-400 to-lilac-400 shadow-[0_0_12px_rgba(134,239,211,0.6)]"
-      style={{ scaleX }}
+      style={{ transform: 'scaleX(0)' }}
     />
   );
 }
 
-/** Soft light that follows the mouse (desktop only). */
+/** Soft light that follows the mouse (desktop only); sleeps when it has caught up. */
 export function CursorGlow() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -29,23 +40,26 @@ export function CursorGlow() {
     let y = window.innerHeight / 2;
     let cx = x;
     let cy = y;
-    let raf = 0;
+    let off: (() => void) | null = null;
+    const tick = (_t: number, dt: number) => {
+      cx = damp(cx, x, 7.5, dt);
+      cy = damp(cy, y, 7.5, dt);
+      if (ref.current) ref.current.style.transform = `translate3d(${(cx - 300).toFixed(1)}px,${(cy - 300).toFixed(1)}px,0)`;
+      if (Math.abs(x - cx) + Math.abs(y - cy) < 0.5 && off) {
+        off();
+        off = null;
+      }
+    };
     const move = (e: PointerEvent) => {
       x = e.clientX;
       y = e.clientY;
-      if (!raf) raf = requestAnimationFrame(loop);
-    };
-    const loop = () => {
-      cx += (x - cx) * 0.12;
-      cy += (y - cy) * 0.12;
-      if (ref.current) ref.current.style.transform = `translate3d(${cx - 300}px, ${cy - 300}px, 0)`;
-      raf = Math.abs(x - cx) + Math.abs(y - cy) > 0.5 ? requestAnimationFrame(loop) : 0; // sleep until the pointer moves
+      if (!off) off = addTick(tick, ORDER.dom);
     };
     window.addEventListener('pointermove', move, { passive: true });
-    raf = requestAnimationFrame(loop);
+    off = addTick(tick, ORDER.dom);
     return () => {
       window.removeEventListener('pointermove', move);
-      cancelAnimationFrame(raf);
+      off?.();
     };
   }, []);
   return (
@@ -62,7 +76,8 @@ export function CursorGlow() {
 export function Hud() {
   const formation = useFormation();
   const count = useParticleCount();
-  if (!count) return null;
+  const introDone = useIntroDone();
+  if (!count || !introDone) return null;
   return (
     <div
       className="pointer-events-none fixed bottom-6 left-3 z-20 hidden rotate-180 font-mono text-[10px] tracking-[0.12em] text-white/60 [writing-mode:vertical-rl] xl:block"
@@ -220,6 +235,7 @@ export class SceneBoundary extends Component<{ children: ReactNode }, { failed: 
   }
   componentDidCatch() {
     sceneState.ready = true;
+    sceneState.gl = false;
     emit();
   }
   render() {
