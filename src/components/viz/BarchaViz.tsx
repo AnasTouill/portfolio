@@ -14,6 +14,7 @@ const ASSISTANTS = [
 export default function BarchaViz() {
   const ref = useRef<HTMLDivElement>(null);
   const pathRef = useRef<SVGPathElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const inView = useInView(ref, { margin: '-20% 0px' });
   const [k, setK] = useState(0);
   const [marks, setMarks] = useState<{ x: number; y: number; label: string }[]>([]);
@@ -31,6 +32,8 @@ export default function BarchaViz() {
   }, []);
 
   useEffect(() => {
+    if (inView) svgRef.current?.unpauseAnimations(); // the runner stops while off screen
+    else svgRef.current?.pauseAnimations();
     if (!inView) return;
     const id = window.setInterval(() => setK((v) => (v + 1) % ASSISTANTS.length), 2600);
     return () => window.clearInterval(id);
@@ -39,7 +42,7 @@ export default function BarchaViz() {
   const A = ASSISTANTS[k];
   return (
     <div ref={ref} className="relative h-full overflow-hidden">
-      <svg viewBox="0 0 420 260" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden>
+      <svg ref={svgRef} viewBox="0 0 420 260" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden>
         <defs>
           <pattern id="bt-grid" width="20" height="20" patternUnits="userSpaceOnUse">
             <path d="M20 0H0V20" fill="none" stroke="white" strokeOpacity="0.045" />

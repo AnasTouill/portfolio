@@ -8,31 +8,44 @@ export interface Program {
   uni: Record<string, WebGLUniformLocation | null>;
 }
 
-function compile(gl: GL, type: number, src: string): WebGLShader {
-  const sh = gl.createShader(type);
-  if (!sh) throw new Error('createShader failed');
-  gl.shaderSource(sh, src);
-  gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) {
-    const log = gl.getShaderInfoLog(sh);
-    gl.deleteShader(sh);
-    throw new Error(`shader compile failed: ${log}`);
-  }
-  return sh;
+/** A program the driver is still building. */
+export interface Pending {
+  prog: WebGLProgram;
+  shaders: WebGLShader[];
 }
 
-/** Compiles and links a program and looks up every active attribute and uniform once. */
-export function createProgram(gl: GL, vs: string, fs: string): Program {
+/**
+ * Hands a program to the driver without waiting for it. Asking for any status blocks until the
+ * compiler is done, so errors are only looked at in finishProgram: drivers that compile in the
+ * background can then work on every program at once, with the page still running.
+ */
+export function startProgram(gl: GL, vs: string, fs: string): Pending {
   const prog = gl.createProgram();
   if (!prog) throw new Error('createProgram failed');
-  const v = compile(gl, gl.VERTEX_SHADER, vs);
-  const f = compile(gl, gl.FRAGMENT_SHADER, fs);
-  gl.attachShader(prog, v);
-  gl.attachShader(prog, f);
+  const shaders = [vs, fs].map((src, i) => {
+    const sh = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+    if (!sh) throw new Error('createShader failed');
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    gl.attachShader(prog, sh);
+    return sh;
+  });
   gl.linkProgram(prog);
-  gl.deleteShader(v);
-  gl.deleteShader(f);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`link failed: ${gl.getProgramInfoLog(prog)}`);
+  return { prog, shaders };
+}
+
+/** True once a program can be finished without blocking (always true where the browser can't tell). */
+export function programReady(gl: GL, p: Pending): boolean {
+  const ext = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+  return !ext || gl.isContextLost() || Boolean(gl.getProgramParameter(p.prog, ext.COMPLETION_STATUS_KHR));
+}
+
+/** Checks the link and looks up every active attribute and uniform once. */
+export function finishProgram(gl: GL, { prog, shaders }: Pending): Program {
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost()) {
+    throw new Error(`shader program failed: ${[...shaders.map((s) => gl.getShaderInfoLog(s)), gl.getProgramInfoLog(prog)].filter(Boolean).join(' | ')}`);
+  }
+  shaders.forEach((s) => gl.deleteShader(s));
   const attr: Record<string, number> = {};
   const uni: Record<string, WebGLUniformLocation | null> = {};
   const na = gl.getProgramParameter(prog, gl.ACTIVE_ATTRIBUTES) as number;

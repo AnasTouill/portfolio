@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { addTick, ORDER } from '../lib/ticker';
 import { mulberry32 } from '../lib/rng';
+import { scrollState } from '../lib/smoothScroll';
 
 /**
  * The Ain-Mizu idea in one loop: from a slime mold to smart irrigation.
@@ -583,11 +584,14 @@ export default function PhysarumSim() {
     let body = makeBody(1, bubble);
     let maskSig = -1;
     let scale = 1;
-    const fit = () => {
-      if (!cv.clientWidth) return;
+    let greenAt = 0; // canvas width the green farm was last painted for
+    /** Sizes the canvases and paints the dry farm. False when nothing changed: painting takes a while. */
+    const fit = (): boolean => {
+      if (!cv.clientWidth) return false;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.round(cv.clientWidth * dpr);
       const h = Math.round(cv.clientHeight * dpr);
+      if (w === cv.width && h === cv.height) return false;
       scale = w / W;
       for (const c of [cv, bg, greenCv, maskCv]) {
         c.width = w;
@@ -595,15 +599,22 @@ export default function PhysarumSim() {
       }
       bctx.setTransform(scale, 0, 0, scale, 0, 0);
       paintFarm(bctx, false);
-      const gctx = greenCv.getContext('2d');
-      if (gctx) {
-        gctx.setTransform(scale, 0, 0, scale, 0, 0);
-        paintFarm(gctx, true);
-      }
       body = makeBody(scale, bubble);
       decorCache = null;
       maskSig = -1;
+      window.clearTimeout(greenTimer);
+      greenTimer = window.setTimeout(paintGreen, 400);
+      return true;
     };
+    /** The green farm isn't seen until the water runs, so it is painted on its own a moment later. */
+    const paintGreen = () => {
+      const gctx = greenCv.getContext('2d');
+      if (!gctx || greenAt === greenCv.width) return;
+      greenAt = greenCv.width;
+      gctx.setTransform(scale, 0, 0, scale, 0, 0);
+      paintFarm(gctx, true);
+    };
+    let greenTimer = 0;
 
     // ---- drawing helpers
     const strokeVeins = (g: CanvasRenderingContext2D, v: Veins, t: number, alpha: number) => {
@@ -675,6 +686,7 @@ export default function PhysarumSim() {
       const radii = leaves.map((l) => l.rmax * easeOut((t - l.wet) / GREEN_DUR));
       const sig = all + radii.reduce((a, b) => a + b, 0);
       if (sig <= 0) return;
+      paintGreen();
       if (sig !== maskSig) {
         maskSig = sig;
         mctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -988,18 +1000,20 @@ export default function PhysarumSim() {
       draw(t);
     };
     const ro = new ResizeObserver(() => {
-      fit();
-      draw(t);
+      if (fit()) draw(t);
     });
     ro.observe(cv);
     if (reduced) {
       t = T_END - 0.4;
       report();
       draw(t);
-      return () => ro.disconnect();
+      return () => {
+        ro.disconnect();
+        window.clearTimeout(greenTimer);
+      };
     }
 
-    let skip = false;
+    let owed = 0; // time since the last redraw
     let started = false;
     let off: (() => void) | null = null;
     // on the shared ticker, and only while the card is on screen (no idle loop off-screen)
@@ -1008,9 +1022,12 @@ export default function PhysarumSim() {
       t += dt;
       if (t >= T_FADE) t = 0;
       report();
-      // thousands of strands while the mold grows: ~30 redraws/s; the rest runs at full rate
-      skip = t < decor.end && !skip;
-      if (skip) return;
+      // redrawing is the costliest thing on the page: 60 a second is plenty (30 while thousands of
+      // strands are growing), and while the page is scrolling it makes room for the scroll
+      owed += dt;
+      const busy = t < decor.end || Math.abs(scrollState.velocity) > 150;
+      if (owed < (busy ? 1 / 30 : 1 / 60) - 0.002) return;
+      owed = 0;
       draw(t);
     };
     // the story starts when the card scrolls into view
@@ -1036,6 +1053,7 @@ export default function PhysarumSim() {
       off?.();
       io.disconnect();
       ro.disconnect();
+      window.clearTimeout(greenTimer);
     };
   }, []);
 

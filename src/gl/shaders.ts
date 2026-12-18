@@ -42,6 +42,7 @@ uniform float uSize;
 uniform float uPixelRatio;
 uniform float uMaxSize;
 uniform float uOpacity;
+uniform float uDensity;
 uniform float uEnergy;
 uniform vec3 uMouse;
 uniform float uMouseStrength;
@@ -125,7 +126,7 @@ void main() {
     if (uBang >= 0.0) {
       float te = clamp(uBang / (1.0 + h2 * 1.1), 0.0, 1.0);
       heat = (1.0 - te) * (1.0 - te);
-      vis = smoothstep(0.0, 0.035, uBang);
+      vis = smoothstep(0.0, 0.07, uBang);
       // fewer sparks in the blast: ~40% of the matter stays dark and only fades in as the scene settles
       float h4 = hash(aRand * 71.9 + 2.57);
       vis *= mix(step(0.4, h4), 1.0, smoothstep(2.0 + h4, 3.0 + h4, uBang));
@@ -141,6 +142,21 @@ void main() {
       vis = step(h3, 0.42) * uAccAmt * (1.0 - smoothstep(0.86, 1.0, uCollapse));
       heat = 0.15 + 0.85 * uCollapse * uCollapse * uCollapse;
     }
+  }
+
+  // thins the cloud evenly, each particle fading on its own as the density moves past it
+  vis *= 1.0 - smoothstep(uDensity, uDensity + 0.06, hash(aRand * 57.1 + 3.19) * 0.94);
+
+  if (vis < 0.004) {
+    // hidden matter (most of the disk, the thinned blast): a zero-size point costs no fill rate
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
+    vColor = vec3(0.0);
+    vAlpha = 0.0;
+    vLen = 0.0;
+    vThick = 1.0;
+    vDir = vec2(1.0, 0.0);
+    return;
   }
 
   // idle drift
@@ -174,9 +190,9 @@ void main() {
 
   // motion blur: the sprite stretches along the distance travelled in the last TRAIL seconds
   vec2 dpx = (clip.xy / clip.w - clipPrev.xy / max(clipPrev.w, 1e-4)) * 0.5 * uViewport;
-  float base = uSize * aScale * uPixelRatio / max(-mv.z, 0.1) * (1.0 + burst * 0.6 + heat * 0.45);
+  float base = uSize * aScale * uPixelRatio / max(-mv.z, 0.1) * (1.0 + burst * 0.6 + heat * 0.3);
   base = min(base, 40.0 * uPixelRatio); // fill-rate guard for sprites right in front of the camera
-  float len = uIntro > 0.5 ? min(length(dpx), 90.0 * uPixelRatio) : 0.0;
+  float len = uIntro > 0.5 ? min(length(dpx), 64.0 * uPixelRatio) : 0.0;
   float size = base + len;
   float k = min(1.0, uMaxSize / max(size, 1e-3));
   size *= k;
@@ -191,7 +207,7 @@ void main() {
   vec3 c = mix(col, hot, smoothstep(0.03, 0.7, heat));
   vColor = c * (1.0 + push * 0.9 + heat * 1.0 + wave * 1.8);
   // dense white-hot matter overlaps a lot: thin it so the blast stays luminous instead of clipping to white
-  vAlpha = uOpacity * tw * vis / (1.0 + vLen * 2.0) * (1.0 - 0.38 * heat);
+  vAlpha = uOpacity * tw * vis / (1.0 + vLen * 2.0) * (1.0 - 0.5 * heat);
 }
 `;
 
@@ -349,14 +365,14 @@ void main() {
   } else {
     float t = uBang;
     // flash (bright, but short enough not to blind)
-    col += vec3(1.0, 0.98, 0.94) * smoothstep(0.0, 0.03, t) * exp(-t / 0.14) * 0.8;
+    col += vec3(1.0, 0.98, 0.94) * smoothstep(0.0, 0.07, t) * exp(-t / 0.18) * 0.7;
     // core bloom, white-hot cooling to mint
     col += mix(mint, vec3(1.0, 0.93, 0.82), exp(-t / 0.35)) * exp(-rho / (0.04 + 0.85 * t)) * exp(-t / 0.6) * 1.5;
     // main shockwave with chromatic edges
     float r1 = waveRadius(t);
     float w1 = 0.012 + 0.07 * t;
     float s1 = 0.012 * (1.0 + t);
-    col += vec3(ring(rho, r1 - s1, w1), ring(rho, r1, w1), ring(rho, r1 + s1, w1)) * exp(-t / 1.2) * smoothstep(0.0, 0.05, t) * 1.1;
+    col += vec3(ring(rho, r1 - s1, w1), ring(rho, r1, w1), ring(rho, r1 + s1, w1)) * exp(-t / 1.2) * smoothstep(0.0, 0.09, t) * 1.1;
     // second, slower wave
     float t2 = t - 0.11;
     if (t2 > 0.0) col += azure * ring(rho, 1.45 * (1.0 - exp(-1.9 * t2)), 0.02 + 0.09 * t2) * exp(-t2) * 0.6;
@@ -364,7 +380,7 @@ void main() {
     float t3 = t - 0.05;
     if (t3 > 0.0) col += lilac * ring(length(vec2(p.x, p.y / 0.26)), 2.6 * (1.0 - exp(-2.2 * t3)), 0.03 + 0.12 * t3) * exp(-t3 / 0.9) * 0.55;
     // anamorphic streak
-    col += vec3(0.7, 0.82, 1.0) * exp(-abs(p.y) / (0.005 + 0.01 * t)) * exp(-abs(p.x) / (0.2 + 3.2 * t)) * exp(-t / 0.45) * 1.4;
+    col += vec3(0.7, 0.82, 1.0) * exp(-abs(p.y) / (0.005 + 0.01 * t)) * exp(-abs(p.x) / (0.2 + 3.2 * t)) * exp(-t / 0.45) * smoothstep(0.0, 0.06, t) * 1.4;
     if (uQ > 0.5) {
       // god rays
       float a = atan(p.y, p.x);

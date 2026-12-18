@@ -3,6 +3,8 @@ import { srcSet } from '../lib/images';
 import { Award, Building2, ChevronDown, Flame, Radar, Rocket, ShieldCheck, Sparkles, Trophy, ZoomIn } from 'lucide-react';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PROJECTS, type Project } from '../data/profile';
+import { EASE } from '../lib/motion';
+import { enter, grow, useReveal } from '../lib/reveal';
 import { Lightbox } from './Effects';
 import ProjectGallery, { type Slide } from './ProjectGallery';
 import { Chip, MaskReveal, Reveal, Scramble, SectionHeading, SplitReveal, Stagger, StaggerItem } from './ui';
@@ -94,7 +96,7 @@ function Details({ p }: { p: Project }) {
       </button>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden">
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.35, ease: EASE.out }} className="overflow-hidden">
             <div className="px-4 pb-4">
               {p.groups ? (
                 <div className="grid gap-4">
@@ -127,32 +129,21 @@ function Details({ p }: { p: Project }) {
 
 /** Compact horizontal timeline (BarchaThon's incubation journey). */
 function JourneyStrip({ journey, accent }: { journey: NonNullable<Project['journey']>; accent: string }) {
+  const steps = useReveal<HTMLOListElement>((ol) => {
+    ol.querySelectorAll('[data-line]').forEach((l) => grow(l, 1.6, 0.1));
+    ol.querySelectorAll('[data-step]').forEach((li, k) => enter(li, { y: 14, duration: 0.7, delay: k * 0.12 }));
+  });
   return (
     <div className="mt-8 rounded-[1.5rem] border border-white/10 bg-ink-900/80 p-5 sm:p-6">
       <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.22em]" style={{ color: accent }}>
         <Rocket size={15} /> {journey.title}
       </div>
-      <ol className="relative mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
+      <ol ref={steps} className="relative mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
         <span className="absolute left-0 right-0 top-[7px] hidden h-px bg-white/15 lg:block" aria-hidden />
         {/* the journey line draws itself across the steps */}
-        <motion.span
-          className="absolute left-0 right-0 top-[7px] hidden h-px origin-left lg:block"
-          style={{ background: `linear-gradient(90deg, ${accent}, ${accent}22)` }}
-          initial={{ scaleX: 0 }}
-          whileInView={{ scaleX: 1 }}
-          viewport={{ once: true, amount: 0.6 }}
-          transition={{ duration: 1.6, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-          aria-hidden
-        />
-        {journey.steps.map((s, k) => (
-          <motion.li
-            key={s.title}
-            className="relative flex gap-3 lg:block lg:pr-6"
-            initial={{ opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.6 }}
-            transition={{ duration: 0.6, delay: k * 0.12 }}
-          >
+        <span data-line="" className="absolute left-0 right-0 top-[7px] hidden h-px origin-left lg:block" style={{ background: `linear-gradient(90deg, ${accent}, ${accent}22)` }} aria-hidden />
+        {journey.steps.map((s) => (
+          <li key={s.title} data-step="" className="relative flex gap-3 lg:block lg:pr-6">
             <span className="relative mt-0.5 grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full border-2" style={{ borderColor: s.current ? accent : 'rgba(255,255,255,0.45)', background: s.current ? accent : '#05070d' }}>
               {s.current && <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: accent }} />}
             </span>
@@ -162,7 +153,7 @@ function JourneyStrip({ journey, accent }: { journey: NonNullable<Project['journ
                 {s.title}
               </div>
             </div>
-          </motion.li>
+          </li>
         ))}
       </ol>
     </div>

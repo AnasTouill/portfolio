@@ -1,9 +1,10 @@
 import { detectQuality, type Quality } from '../lib/quality';
 import { mulberry32 } from '../lib/rng';
 import { emit, INTRO, sceneState } from '../lib/sceneState';
+import { viewport } from '../lib/layout';
 import { scrollState } from '../lib/smoothScroll';
 import { damp } from '../lib/ticker';
-import { bindAttr, createBuffer, createProgram, modelView, perspective, type GL, type Program } from './core';
+import { bindAttr, createBuffer, finishProgram, modelView, perspective, programReady, startProgram, type GL, type Pending, type Program } from './core';
 import { buildFormations, layoutsFor, type Formations, type Layout } from './formations';
 import { FX_FS, FX_VS, PARTICLE_FS, PARTICLE_VS, STAR_FS, STAR_VS } from './shaders';
 
@@ -60,6 +61,9 @@ export class Cosmos {
   private pP!: Program;
   private pS!: Program;
   private pF!: Program;
+  /** programs the driver is still compiling; nothing is drawn until they are done */
+  private pending: Pending[] = [];
+  private shaders: 'none' | 'compiling' | 'ready' = 'none';
   private posBuf: WebGLBuffer[] = [];
   private colBuf: WebGLBuffer[] = [];
   private randBuf!: WebGLBuffer;
@@ -75,7 +79,13 @@ export class Cosmos {
   private mv = new Float32Array(16);
   private cssW = 1;
   private cssH = 1;
+  /** target pixel ratio (the quality ladder moves it) */
   private dpr: number;
+  /** pixel ratio actually in the drawing buffer: the target, capped while the intro plays */
+  private bufDpr = 1;
+  /** while true, the drawing buffer holds at most introPixels: the blast looks the same soft, at a steady cost on any screen */
+  private introRes: boolean;
+  private introPixels: number;
   private anchors: Anchor[] = [];
   private sm = { x: 0, y: 0, s: 1, o: 0, px: 0, py: 0, rx: 0, ry: 0, rz: 0, energy: 0, mouse: 0 };
   private lost = false;
@@ -86,6 +96,8 @@ export class Cosmos {
   private ladder: { dpr: number; count: number }[] = [];
   private rung = 0;
   private perf = { t: 0, frames: 0, good: 0, patience: 8 };
+  /** frame rate while the disk builds, used once to start the detonation light enough to stay fluid */
+  private pre = { t: 0, frames: 0, done: false };
 
   constructor(canvas: HTMLCanvasElement, opts: { reduced: boolean }) {
     const attrs: WebGLContextAttributes = {
@@ -103,7 +115,11 @@ export class Cosmos {
     this.canvas = canvas;
     this.reduced = opts.reduced;
     this.q = detectQuality(gl);
+    const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | null;
+    if (range) this.maxPoint = range[1];
     this.dpr = this.q.dprMax;
+    this.introRes = !opts.reduced;
+    this.introPixels = [0.8e6, 1.0e6, 1.3e6, 1.7e6][this.q.tier];
     this.count = this.q.particles;
     this.drawCount = this.count;
     for (let d = this.q.dprMax; d > 1.01; d -= 0.25) this.ladder.push({ dpr: d, count: this.count });
@@ -121,9 +137,6 @@ export class Cosmos {
 
   private setup() {
     const gl = this.gl;
-    this.pP = createProgram(gl, PARTICLE_VS, PARTICLE_FS);
-    this.pS = createProgram(gl, STAR_VS, STAR_FS);
-    this.pF = createProgram(gl, FX_VS, FX_FS);
     this.posBuf = this.data.positions.map((p) => createBuffer(gl, p));
     this.colBuf = this.data.colors.map((c) => createBuffer(gl, c));
     this.randBuf = createBuffer(gl, this.data.rand);
@@ -131,12 +144,11 @@ export class Cosmos {
     this.starPosBuf = createBuffer(gl, this.stars.pos);
     this.starSeedBuf = createBuffer(gl, this.stars.seed);
     this.triBuf = createBuffer(gl, new Float32Array([-1, -1, 3, -1, -1, 3]));
-    const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | null;
-    this.maxPoint = range ? range[1] : 64;
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);
     gl.clearColor(0, 0, 0, 0);
+    this.shaders = 'none';
     this.dirty = true;
   }
 
@@ -148,8 +160,11 @@ export class Cosmos {
   }
 
   private applySize() {
-    const w = Math.round(this.cssW * this.dpr);
-    const h = Math.round(this.cssH * this.dpr);
+    let r = this.dpr;
+    if (this.introRes) r = Math.min(r, Math.max(0.75, Math.sqrt(this.introPixels / (this.cssW * this.cssH))));
+    this.bufDpr = r;
+    const w = Math.round(this.cssW * r);
+    const h = Math.round(this.cssH * r);
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
@@ -162,8 +177,37 @@ export class Cosmos {
     this.dirty = true;
   }
 
+  /** Picks up the compiled shaders. False while there is nothing to draw with yet. */
+  private compiled(): boolean {
+    if (this.shaders === 'ready') return true;
+    if (this.shaders === 'none') {
+      // started on the first frame, after the buffers and the canvas size: any question put to the
+      // GPU behind the compiler waits for it, and would hold up the whole page
+      const gl = this.gl;
+      this.pending = [startProgram(gl, PARTICLE_VS, PARTICLE_FS), startProgram(gl, STAR_VS, STAR_FS), startProgram(gl, FX_VS, FX_FS)];
+      this.shaders = 'compiling';
+      return false;
+    }
+    if (!this.pending.every((p) => programReady(this.gl, p))) return false;
+    try {
+      [this.pP, this.pS, this.pF] = this.pending.map((p) => finishProgram(this.gl, p));
+      this.pending = [];
+      this.shaders = 'ready';
+      return true;
+    } catch (err) {
+      // a driver that rejects the shaders: carry on with the CSS background, and let the intro finish
+      this.lost = true;
+      this.pending = [];
+      sceneState.ready = true;
+      sceneState.gl = false;
+      emit();
+      if (import.meta.env.DEV) console.warn('[cosmos] shaders failed, keeping the CSS background.', err);
+      return false;
+    }
+  }
+
   frame(t: number, dt: number): void {
-    if (this.lost) return;
+    if (this.lost || !this.compiled()) return;
     const gl = this.gl;
     const s = sceneState;
     const sm = this.sm;
@@ -176,9 +220,15 @@ export class Cosmos {
     const fxOn = !reduced && (s.tDet < 0 || tb < INTRO.fx);
     const collapse = s.tCollapse >= 0 ? Math.min(1, (t - s.tCollapse) / INTRO.collapse) : 0;
     const acc = t - s.t0;
+    this.preflight(t, dt);
+    // the intro's energy pass has ended and the matter has settled: back to full sharpness
+    if (this.introRes && tb >= INTRO.fx) {
+      this.introRes = false;
+      this.applySize();
+    }
 
     // ------------------------------------------------ layout: which formation, where
-    const vh = window.innerHeight;
+    const vh = viewport.h;
     const aspect = this.cssW / this.cssH;
     const halfH = Math.tan(FOV / 2) * CAM_Z;
     const halfW = halfH * aspect;
@@ -243,10 +293,11 @@ export class Cosmos {
       const k = Math.min(1, tb / 2.6);
       const z0 = aspect < 1 ? 4.6 : 3.6; // portrait screens start further back, so the blast doesn't white out the screen
       camZ = z0 + (CAM_Z - z0) * (1 - (1 - k) ** 3); // dolly out of the blast
-      const shake = tb < 0.7 ? 0.07 * (1 - tb / 0.7) ** 2 : 0;
-      camX = shake * Math.sin(tb * 71) * Math.cos(tb * 23);
-      camY = shake * Math.cos(tb * 63) * Math.sin(tb * 31 + 1);
-      fov = FOV * (1 + 0.16 * Math.exp(-tb / 0.4) * Math.min(1, tb / 0.04)); // the shock breathes
+      // a low, quickly damped rumble (a fast jitter reads as dropped frames, not as force)
+      const shake = 0.035 * smooth01(tb / 0.05) * Math.exp(-tb / 0.22);
+      camX = shake * Math.sin(tb * 41) * Math.cos(tb * 17);
+      camY = shake * Math.cos(tb * 37) * Math.sin(tb * 19 + 1);
+      fov = FOV * (1 + 0.12 * smooth01(tb / 0.12) * Math.exp(-tb / 0.5)); // the shock breathes in, then out
     }
     perspective(this.proj, fov, aspect, 0.1, 80);
     const gx = tb < 0 ? 0 : sm.x;
@@ -291,7 +342,7 @@ export class Cosmos {
       gl.uniform1f(u.uScroll, scrollState.y / vh);
       gl.uniform1f(u.uTime, t);
       gl.uniform1f(u.uMotion, reduced ? 0 : 1);
-      gl.uniform1f(u.uPixelRatio, this.dpr);
+      gl.uniform1f(u.uPixelRatio, this.bufDpr);
       gl.uniform1f(u.uAlpha, mobile ? 0.6 : 0.85);
       gl.uniform1f(u.uAspect, aspect);
       gl.uniform1f(u.uIntro, intro ? 1 : 0);
@@ -320,9 +371,12 @@ export class Cosmos {
       gl.uniform1f(u.uBurst, from === to || reduced ? 0 : 1);
       // sprite size follows the viewport height, so the cloud looks the same on a phone and a 4K screen
       gl.uniform1f(u.uSize, (mobile ? 22 : 30) * Math.min(1.25, Math.max(0.72, this.cssH / 860)));
-      gl.uniform1f(u.uPixelRatio, this.dpr);
-      gl.uniform1f(u.uMaxSize, Math.min(this.maxPoint, 130 * this.dpr));
+      gl.uniform1f(u.uPixelRatio, this.bufDpr);
+      gl.uniform1f(u.uMaxSize, Math.min(this.maxPoint, 130 * this.bufDpr));
       gl.uniform1f(u.uOpacity, sm.o);
+      // where the cloud is only a faint backdrop (behind the projects) a third of it fades out: the
+      // look is the same and the GPU has more time for the content scrolling over it
+      gl.uniform1f(u.uDensity, reduced ? 1 : 0.64 + 0.36 * smooth01((sm.o - 0.2) / 0.4));
       gl.uniform1f(u.uEnergy, sm.energy);
       gl.uniform3f(u.uMouse, sm.px * halfW, sm.py * halfH, 0);
       gl.uniform1f(u.uMouseStrength, sm.mouse);
@@ -375,6 +429,30 @@ export class Cosmos {
     } else pf.good = Math.max(0, pf.good);
   }
 
+  /**
+   * The blast costs roughly twice what the build does. If the build already runs below ~50 fps,
+   * step down the ladder as the collapse starts (hidden by the converging matter), so the
+   * detonation itself doesn't stutter. The governor steps back up after the intro if it can.
+   */
+  private preflight(t: number, dt: number) {
+    const pf = this.pre;
+    const s = sceneState;
+    if (pf.done || this.reduced) return;
+    if (s.tCollapse < 0) {
+      // skip the first frames (shader warm-up) and anything a background tab or long task distorted
+      if (s.t0 >= 0 && t - s.t0 > 0.2 && dt < 0.1 && !document.hidden) {
+        pf.t += dt;
+        pf.frames += 1;
+      }
+      return;
+    }
+    pf.done = true;
+    if (pf.t < 0.35) return; // too few samples to judge
+    const fps = pf.frames / pf.t;
+    const steps = fps < 34 ? 2 : fps < 50 ? 1 : 0;
+    if (steps) this.setRung(Math.min(this.ladder.length - 1, this.rung + steps));
+  }
+
   private setRung(i: number) {
     this.rung = i;
     const r = this.ladder[i];
@@ -405,7 +483,7 @@ export class Cosmos {
     this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
     const gl = this.gl;
     [...this.posBuf, ...this.colBuf, this.randBuf, this.scaleBuf, this.starPosBuf, this.starSeedBuf, this.triBuf].forEach((b) => gl.deleteBuffer(b));
-    [this.pP, this.pS, this.pF].forEach((p) => gl.deleteProgram(p.prog));
+    [...this.pending, this.pP, this.pS, this.pF].forEach((p) => p && gl.deleteProgram(p.prog));
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }

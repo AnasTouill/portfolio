@@ -1,7 +1,11 @@
-import { motion, useScroll, useTransform } from 'framer-motion';
 import { Award, BrainCircuit, Cpu, Droplets, Route, Satellite, Sun, Tags, Trophy } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { AIN_MIZU } from '../data/profile';
+import { srcSet } from '../lib/images';
+import { viewport } from '../lib/layout';
+import { scrollState } from '../lib/smoothScroll';
+import { useWarmUp } from '../lib/useWarmUp';
+import { useScrollTick } from '../lib/useScrollTick';
 import { Lightbox } from './Effects';
 import { Chip, MaskReveal, Reveal, Scramble, SectionHeading, Stagger, StaggerItem } from './ui';
 
@@ -18,16 +22,13 @@ function Pipeline() {
         <div className="h-full w-full bg-white/10" />
         <div className="flow-line absolute inset-0" />
       </div>
-      <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+      <Stagger as="ol" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
         {AIN_MIZU.steps.map((s, i) => {
           const Icon = ICONS[s.key as keyof typeof ICONS];
           return (
-            <motion.li
+            <StaggerItem
+              as="li"
               key={s.key}
-              initial={{ opacity: 0, y: 26 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.3 }}
-              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: i * 0.08 }}
               className="glass group relative h-full rounded-2xl p-5 transition-colors duration-300 hover:border-white/20"
             >
                 <div
@@ -41,10 +42,10 @@ function Pipeline() {
                   <h4 className="font-display text-lg font-semibold text-white">{s.title}</h4>
                 </div>
                 <p className="mt-1.5 text-sm leading-relaxed text-white/75">{s.text}</p>
-            </motion.li>
+            </StaggerItem>
           );
         })}
-      </ol>
+      </Stagger>
     </div>
   );
 }
@@ -52,21 +53,26 @@ function Pipeline() {
 /** Cinematic project cover with scroll parallax and the hackathon result on top. */
 function Cover({ onCert }: { onCert: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
+  const img = useRef<HTMLImageElement>(null);
   // gentle parallax: the image's own title (top right) must stay inside the frame
-  const scale = useTransform(scrollYProgress, [0, 1], [1.07, 1]);
-  const y = useTransform(scrollYProgress, [0, 1], ['-2%', '2%']);
+  useScrollTick(ref, ({ top, h }) => {
+    const p = Math.min(1, Math.max(0, (scrollState.y + viewport.h - top) / (viewport.h + h)));
+    if (img.current) img.current.style.transform = `translate3d(0,${(p * 4 - 2).toFixed(3)}%,0) scale(${(1.07 - 0.07 * p).toFixed(4)})`;
+  });
   return (
     <MaskReveal>
       <div ref={ref} className="relative overflow-hidden rounded-[2rem] border border-white/10 shadow-[0_50px_140px_-50px_rgba(95,227,192,0.45)]">
         {/* whole image always visible (16:9); on phones the text sits under it instead of on top */}
         <div className="relative aspect-video overflow-hidden">
-          <motion.img
+          <img
+            ref={img}
             src={AIN_MIZU.cover}
+            srcSet={srcSet(AIN_MIZU.cover)}
+            sizes="(min-width: 1280px) 1216px, 94vw"
             alt="Ain-Mizu: from a slime mold's network to a smart irrigation network over farm fields"
             className="absolute inset-0 h-full w-full origin-top object-cover object-top"
-            style={{ scale, y }}
             loading="lazy"
+            decoding="async"
           />
           <div className="absolute inset-0 hidden bg-gradient-to-t from-ink-950 via-ink-950/30 to-transparent sm:block" />
           <div className="absolute inset-0 hidden bg-gradient-to-r from-ink-950/60 via-transparent to-transparent sm:block" />
@@ -82,7 +88,7 @@ function Cover({ onCert }: { onCert: () => void }) {
                 </span>
                 <span className="chip !bg-black/60 !text-white/90">{AIN_MIZU.event}</span>
               </div>
-              <h3 className="mt-4 font-display text-4xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)] sm:text-6xl">{AIN_MIZU.name}</h3>
+              <h3 className="mt-4 font-display text-4xl font-bold tracking-tight text-white [text-shadow:0_4px_24px_rgba(0,0,0,0.8)] sm:text-6xl">{AIN_MIZU.name}</h3>
               <p className="mt-2 flex items-center gap-2 text-sm text-white/85 sm:text-base">
                 <Droplets size={16} className="text-mint-300" /> {AIN_MIZU.meta}
               </p>
@@ -97,8 +103,18 @@ function Cover({ onCert }: { onCert: () => void }) {
   );
 }
 
+/** holds the simulation's exact height (stage plus caption bar), so nothing below moves when it arrives */
+const simPlaceholder = (
+  <div className="overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#04070d]" aria-hidden>
+    <div className="aspect-[360/264] w-full" />
+    <div className="h-[115px] border-t border-white/10 sm:h-[61px]" />
+  </div>
+);
+
 export default function AinMizu() {
   const [cert, setCert] = useState<string | null>(null);
+  const sim = useRef<HTMLDivElement>(null);
+  const simOn = useWarmUp(sim);
   return (
     <section id="ain-mizu" data-formation="2" data-o="0.2" data-y="-0.45" className="section">
       <div className="container-x">
@@ -141,9 +157,15 @@ export default function AinMizu() {
           </div>
 
           <Reveal delay={0.1}>
-            <Suspense fallback={<div className="aspect-[360/264] w-full rounded-[1.75rem] border border-white/10 bg-[#04070d]" />}>
-              <PhysarumSim />
-            </Suspense>
+            <div ref={sim}>
+              {simOn ? (
+                <Suspense fallback={simPlaceholder}>
+                  <PhysarumSim />
+                </Suspense>
+              ) : (
+                simPlaceholder
+              )}
+            </div>
             <p className="mt-3 text-sm leading-relaxed text-white/70">
               From nature to smart irrigation: like a slime mold (<em>Physarum polycephalum</em>) searching for food, Ain-Mizu grows toward the
               fields that need water, keeps only the shortest tubes and turns them into the pipe plan.
@@ -163,11 +185,11 @@ export default function AinMizu() {
         <div className="mt-14 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {AIN_MIZU.metrics.map((m, i) => (
             <Reveal key={m.label} delay={i * 0.06}>
-              <motion.div whileHover={{ y: -4 }} className="glass h-full rounded-2xl p-6">
+              <div className="glass h-full rounded-2xl p-6 transition-transform duration-300 ease-out hover:-translate-y-1">
                 <div className="font-display text-4xl font-semibold tracking-tight text-gradient">{m.value}</div>
                 <p className="mt-2 text-sm text-white/80">{m.label}</p>
                 {m.note && <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.2em] text-white/55">{m.note}</p>}
-              </motion.div>
+              </div>
             </Reveal>
           ))}
         </div>

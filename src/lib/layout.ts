@@ -1,22 +1,45 @@
 /**
- * A counter that changes whenever the page layout may have moved (body resized, window resized).
- * Scroll-linked effects cache element positions and re-measure only when this changes, so they
- * never read layout inside the animation loop.
+ * Cached page geometry. Reading `window.innerHeight`, `scrollHeight` or an element's rect right
+ * after another effect has written a style forces the browser to redo style and layout on the spot,
+ * so nothing in the animation loop reads them directly: it uses the values kept here, which are
+ * refreshed only when the window or the page is resized.
  */
+export const viewport = { w: 1, h: 1 };
+
 let version = 0;
 let started = false;
 
 function start() {
   if (started || typeof window === 'undefined') return;
   started = true;
-  const bump = () => {
+  const size = () => {
+    viewport.w = Math.max(1, window.innerWidth);
+    viewport.h = Math.max(1, window.innerHeight);
     version++;
   };
-  window.addEventListener('resize', bump, { passive: true });
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(bump).observe(document.body);
+  size();
+  window.addEventListener('resize', size, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => version++).observe(document.body);
+}
+start();
+
+/** Changes whenever the page layout may have moved; scroll-linked effects re-measure only then. */
+export const layoutVersion = (): number => version;
+
+export interface Box {
+  top: number;
+  left: number;
+  w: number;
+  h: number;
 }
 
-export function layoutVersion(): number {
-  start();
-  return version;
+/** Position on the page at rest: unlike getBoundingClientRect, running transforms don't skew it. */
+export function pageBox(el: HTMLElement): Box {
+  let top = 0;
+  let left = 0;
+  for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) {
+    top += n.offsetTop + (n === el ? 0 : n.clientTop);
+    left += n.offsetLeft + (n === el ? 0 : n.clientLeft);
+  }
+  return { top, left, w: el.offsetWidth, h: el.offsetHeight };
 }

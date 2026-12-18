@@ -6,6 +6,7 @@ const VARIANTS: { test: RegExp; widths: number[]; full: number }[] = [
   { test: /\/projects\/[^/]+\.webp$/, widths: [480, 1280], full: 2560 },
   { test: /\/cert-[^/]+\.jpg$/, widths: [480], full: 1170 },
   { test: /\/portrait\.webp$/, widths: [480], full: 1600 },
+  { test: /\/ain-mizu-cover\.webp$/, widths: [640], full: 1280 },
 ];
 
 const find = (src: string) => VARIANTS.find((v) => v.test.test(src));

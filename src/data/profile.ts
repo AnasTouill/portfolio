@@ -28,7 +28,7 @@ export const PROFILE = {
 };
 
 export const STATS = [
-  { value: 10, suffix: ' mo', label: 'of experience as a founding engineer at AboveAndBeyondAI' },
+  { value: 1, suffix: ' year', label: 'of experience as a founding engineer at AboveAndBeyondAI' },
   { value: 3, suffix: 'rd', label: 'year AI engineering student at ESPRIT' },
 ];
 
@@ -161,7 +161,7 @@ export const PROJECTS: Project[] = [
     kicker: 'AI-powered marathon platform',
     period: 'Mar – May 2026',
     context: 'Integrated project · ESPRIT School of Engineering · sports tech for the Tunisian running scene',
-    award: "In START'APII, APII's incubation program toward the Startup Act prelabel",
+    award: "Selected by APII for START'APII, its incubation program toward the Startup Act prelabel",
     journey: {
       title: 'Incubation journey',
       steps: [
@@ -176,14 +176,14 @@ export const PROJECTS: Project[] = [
           text: "APII (Agence de Promotion de l'Industrie et de l'Innovation) retained the project for START'APII, a structured support program toward the Startup Act prelabel.",
         },
         {
-          date: 'Oct 28, 2026',
-          title: 'Program kick-off at ESPRIT',
-          text: 'Session 1 at the ESPRIT Career Center: design thinking and ideation tools to sharpen the concept.',
+          date: 'Oct 21 – Dec 9, 2026',
+          title: "START'APII program at ESPRIT",
+          text: 'Took part in the program run by APII with ESPRIT, starting with design thinking and ideation, and received its certificate of participation.',
         },
         {
           date: 'Now',
           title: 'On the road to the Startup Act prelabel',
-          text: 'Consolidating the project and refining the business model with the program.',
+          text: 'Consolidating the project and refining the business model.',
           current: true,
         },
       ],
@@ -257,7 +257,7 @@ export const EXPERIENCE = [
     kind: 'work' as const,
     role: 'Founding Engineer',
     org: 'AboveAndBeyondAI',
-    period: '10 months',
+    period: '1 year',
     bullets: [
       'Founding engineer on an AI product, contributing across the stack from initial architecture to shipped features.',
       'Built and integrated LLM-powered features, working directly with model APIs and prompt design.',
@@ -315,6 +315,13 @@ export const AWARDS = [
     detail: 'Won with The Final Wish, a 2D platformer in C & SDL, as a member of team MEGAEXI.',
     image: 'img/cert-gameday.jpg',
     featured: true,
+  },
+  {
+    title: "START'APII Program · Tunis",
+    year: '2026',
+    org: 'Certificate of participation · APII & ESPRIT',
+    detail: "Oct 21 – Dec 9, 2026: APII's support program toward the Startup Act prelabel, followed with BarchaThon.",
+    image: 'img/cert-startapii.jpg',
   },
   {
     title: 'Bal des Projets · 13th edition',

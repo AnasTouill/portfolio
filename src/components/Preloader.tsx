@@ -71,7 +71,7 @@ export default function Preloader() {
         faded = true;
         rootRef.current?.setAttribute('data-out', '');
       }
-      if (s.tCollapse >= 0 && t >= s.tCollapse + 0.55 && !removed) {
+      if (s.tDet >= 0 && t >= s.tDet + 1.2 && !removed) {
         removed = true;
         setGone(true);
       }

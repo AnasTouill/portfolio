@@ -62,10 +62,15 @@ const MOBILE: Layout[] = [
   { x: 0, y: 0, s: 0.34, o: 0.25 },
   { x: 0, y: 0, s: 0.45, o: 0.32 },
 ];
+let cache: { halfW: number; aspect: number; layouts: Layout[] } | null = null;
+
 export function layoutsFor(mobile: boolean, halfW: number, aspect: number): Layout[] {
   if (mobile) return MOBILE;
+  if (cache && cache.halfW === halfW && cache.aspect === aspect) return cache.layouts;
   const fit = Math.min(1, Math.max(0.68, aspect / 1.9));
-  return DESKTOP.map((l, i) => ({ ...l, x: l.x * halfW, s: i === 0 || i === 1 ? l.s * fit : l.s }));
+  const layouts = DESKTOP.map((l, i) => ({ ...l, x: l.x * halfW, s: i === 0 || i === 1 ? l.s * fit : l.s }));
+  cache = { halfW, aspect, layouts };
+  return layouts;
 }
 
 export function buildFormations(n: number, seed = 20261121): Formations {

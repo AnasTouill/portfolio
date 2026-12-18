@@ -11,6 +11,8 @@ function SkillSphere() {
   const wrap = useRef<HTMLDivElement>(null);
   const tags = useRef<(HTMLSpanElement | null)[]>([]);
   const inView = useInView(wrap, { margin: '100px' });
+  /** kept while the sphere is off screen, so it carries on from where it was */
+  const angle = useRef({ x: 1.2, y: 0.4 });
   const items = useMemo(() => SKILL_GROUPS.flatMap((g) => g.items.map((label) => ({ label, color: g.color }))), []);
   const points = useMemo(() => {
     const n = items.length;
@@ -33,8 +35,7 @@ function SkillSphere() {
     const el = wrap.current;
     if (!el) return;
     const reduced = prefersReducedMotion();
-    let ax = 1.2;
-    let ay = 0.4;
+    const a = angle.current;
     // angular speeds in rad/s, so the spin is the same at 60, 120 or 144 Hz
     const IDLE_X = 0.072;
     const IDLE_Y = 0.21;
@@ -72,11 +73,12 @@ function SkillSphere() {
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    const stack: number[] = [];
     const render = () => {
-      const cx = Math.cos(ax);
-      const sx = Math.sin(ax);
-      const cy = Math.cos(ay);
-      const sy = Math.sin(ay);
+      const cx = Math.cos(a.x);
+      const sx = Math.sin(a.x);
+      const cy = Math.cos(a.y);
+      const sy = Math.sin(a.y);
       points.forEach(([x, y, z], i) => {
         // rotate around Y then X
         const x1 = x * cy + z * sy;
@@ -87,18 +89,21 @@ function SkillSphere() {
         const s = 0.58 + depth * 0.5;
         const node = tags.current[i];
         if (!node) return;
-        node.style.transform = `translate3d(${x1 * R}px, ${y2 * R}px, 0) translate(-50%, -50%) scale(${s.toFixed(3)})`;
+        node.style.transform = `translate3d(${(x1 * R).toFixed(1)}px, ${(y2 * R).toFixed(1)}px, 0) translate(-50%, -50%) scale(${s.toFixed(3)})`;
         node.style.opacity = (0.08 + depth * depth * 0.92).toFixed(3);
-        const zi = String(Math.round(s * 20)); // only re-stack when the order really changes
-        if (node.style.zIndex !== zi) node.style.zIndex = zi;
+        const zi = Math.round(s * 10); // a few depth levels are enough; re-stacking repaints
+        if (stack[i] !== zi) {
+          stack[i] = zi;
+          node.style.zIndex = String(zi);
+        }
       });
     };
     // scrolling gives the sphere a push, like the background and the keyword band
     const tick = (_t: number, dt: number) => {
       vx = damp(vx, tvx, 3, dt);
       vy = damp(vy, tvy + scrollState.velocity * 0.00015, 3, dt);
-      ax += vx * dt;
-      ay += vy * dt;
+      a.x += vx * dt;
+      a.y += vy * dt;
       render();
     };
     const off = reduced ? null : addTick(tick, ORDER.dom);

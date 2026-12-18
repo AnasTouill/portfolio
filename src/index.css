@@ -20,7 +20,6 @@ body {
   font-family: 'Inter Variable', Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
 
@@ -51,8 +50,10 @@ html.scroll-locked {
   overflow: hidden;
 }
 
-/* scrollbar */
+/* scrollbar: its gutter is always reserved, so unlocking the scroll after the detonation doesn't
+   shift the whole page sideways and resize the WebGL canvas mid-blast */
 html {
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: rgba(134, 239, 211, 0.25) transparent;
 }
@@ -84,7 +85,7 @@ html {
     background: linear-gradient(90deg, transparent, rgba(134, 239, 211, 0.28), rgba(122, 162, 255, 0.22), transparent);
     transition: transform 1.8s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  /* draws itself from the centre the first time the section is reached (see useSectionLines) */
+  /* draws itself from the centre the first time the section is reached (see useSectionWatch) */
   .section.is-inview::before {
     transform: translateX(-50%) scaleX(1);
   }
@@ -160,6 +161,24 @@ html {
 .section li {
   text-shadow: 0 1px 12px rgba(5, 7, 13, 0.85);
 }
+/* cards already have a dark background: skip the blur, it is the slowest thing to paint while scrolling */
+.glass p,
+.glass li,
+.section li.glass,
+.tilt-card p {
+  text-shadow: none;
+}
+
+/* waiting for its entrance (lib/reveal.ts) */
+[data-rv] {
+  opacity: 0;
+}
+
+/* looping animations rest while their section is off screen (useSectionWatch) */
+[data-idle] :is(.animate-ping, .animate-spin-slow, .animate-spin-rev, .animate-dash, .animate-blink, .animate-scroll-dot, .portrait-nebula, .mote),
+[data-idle] .flow-line::after {
+  animation-play-state: paused !important;
+}
 
 /* tilt cards: light that follows the cursor */
 .tilt-card {
@@ -205,14 +224,15 @@ html {
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 .stage-progress {
-  width: 0;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
   animation-name: stage-progress;
   animation-timing-function: linear;
   animation-fill-mode: forwards;
 }
 @keyframes stage-progress {
   to {
-    width: 100%;
+    transform: scaleX(1);
   }
 }
 
@@ -232,17 +252,22 @@ html {
 
 /* data flowing along the Ain-Mizu pipeline */
 .flow-line {
+  overflow: hidden;
+}
+.flow-line::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
   background: linear-gradient(90deg, transparent, rgba(134, 239, 211, 0.9), transparent);
-  background-size: 30% 100%;
-  background-repeat: no-repeat;
   animation: flow 3.2s linear infinite;
 }
 @keyframes flow {
   from {
-    background-position: -30% 0;
+    transform: translateX(-100%);
   }
   to {
-    background-position: 130% 0;
+    transform: translateX(334%);
   }
 }
 

@@ -1,14 +1,47 @@
-import { motion, useScroll, useSpring } from 'framer-motion';
 import { Briefcase, GraduationCap } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { EXPERIENCE } from '../data/profile';
-import { EASE } from '../lib/motion';
+import { viewport } from '../lib/layout';
+import { bezier, EASE } from '../lib/motion';
+import { enter, POP, useReveal } from '../lib/reveal';
+import { scrollState } from '../lib/smoothScroll';
+import { damp } from '../lib/ticker';
+import { useScrollTick } from '../lib/useScrollTick';
 import { Reveal, SectionHeading } from './ui';
+
+/** Timeline node: pops in, and one ring of light leaves it as it lights up. */
+function Node({ children }: { children: ReactNode }) {
+  const ref = useReveal<HTMLSpanElement>((el) => {
+    enter(el, { scale: 0.6, duration: 0.6, ease: POP });
+    el.lastElementChild?.animate(
+      [
+        { transform: 'scale(1)', opacity: 0.8 },
+        { transform: 'scale(2.1)', opacity: 0 },
+      ],
+      { duration: 1300, delay: 200, easing: bezier(EASE.out) },
+    );
+  });
+  return (
+    <span ref={ref} className="absolute left-0 top-1 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-ink-900 text-mint-300">
+      {children}
+      <span className="pointer-events-none absolute inset-0 rounded-full border border-mint-300/70 opacity-0" aria-hidden />
+    </span>
+  );
+}
 
 export default function Experience() {
   const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start 75%', 'end 60%'] });
-  const scaleY = useSpring(scrollYProgress, { stiffness: 120, damping: 26 });
+  const line = useRef<HTMLDivElement>(null);
+  const shown = useRef(0);
+  // the line fills from when the list's top reaches 75% of the screen until its end passes 60%
+  useScrollTick(ref, ({ top, h }, _t, dt) => {
+    const a = top - viewport.h * 0.75;
+    const b = top + h - viewport.h * 0.6;
+    const p = damp(shown.current, Math.min(1, Math.max(0, (scrollState.y - a) / (b - a))), 9, dt);
+    if (Math.abs(p - shown.current) < 0.00005 || !line.current) return;
+    shown.current = p;
+    line.current.style.transform = `scaleY(${p.toFixed(4)})`;
+  });
 
   return (
     <section id="experience" data-formation="4" data-o="0.3" className="section">
@@ -17,31 +50,16 @@ export default function Experience() {
 
         <div ref={ref} className="relative max-w-4xl">
           <div className="absolute bottom-3 left-[19px] top-3 w-px bg-white/10" aria-hidden>
-            <motion.div style={{ scaleY }} className="h-full w-full origin-top bg-gradient-to-b from-mint-300 via-azure-400 to-lilac-400" />
+            <div ref={line} className="h-full w-full origin-top bg-gradient-to-b from-mint-300 via-azure-400 to-lilac-400 motion-safe:scale-y-0" />
           </div>
           <ol className="grid gap-8">
             {EXPERIENCE.map((e, i) => {
               const Icon = e.kind === 'edu' ? GraduationCap : Briefcase;
               return (
                 <li key={e.role} className="relative pl-16">
-                  <motion.span
-                    className="absolute left-0 top-1 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-ink-900 text-mint-300"
-                    initial={{ scale: 0.6, opacity: 0 }}
-                    whileInView={{ scale: 1, opacity: 1 }}
-                    viewport={{ once: true, amount: 0.8 }}
-                    transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-                  >
+                  <Node>
                     <Icon size={17} />
-                    {/* one ring of light leaves the node as it lights up */}
-                    <motion.span
-                      className="pointer-events-none absolute inset-0 rounded-full border border-mint-300/70"
-                      initial={{ scale: 1, opacity: 0 }}
-                      whileInView={{ scale: [1, 2.1], opacity: [0.8, 0] }}
-                      viewport={{ once: true, amount: 0.8 }}
-                      transition={{ duration: 1.3, ease: EASE.out, delay: 0.2 }}
-                      aria-hidden
-                    />
-                  </motion.span>
+                  </Node>
                   <Reveal delay={0.08 + i * 0.05} x={40} y={10}>
                     <div className="glass rounded-2xl p-6 md:p-7">
                       <div className="flex flex-wrap items-start justify-between gap-3">

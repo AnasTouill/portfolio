@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Cosmos, type Anchor } from '../gl/Cosmos';
+import { viewport } from '../lib/layout';
 import { emit, sceneState } from '../lib/sceneState';
 import { addTick, ORDER } from '../lib/ticker';
 
@@ -66,8 +67,8 @@ export default function CosmosCanvas({ reduced }: { reduced: boolean }) {
 
     const p = sceneState.pointer;
     const onMove = (e: PointerEvent) => {
-      p.x = (e.clientX / window.innerWidth) * 2 - 1;
-      p.y = 1 - (e.clientY / window.innerHeight) * 2;
+      p.x = (e.clientX / viewport.w) * 2 - 1;
+      p.y = 1 - (e.clientY / viewport.h) * 2;
       p.active = true;
     };
     const onLeave = () => {

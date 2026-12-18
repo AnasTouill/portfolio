@@ -32,7 +32,8 @@ Upload the **`dist/`** folder to any static host. It uses relative paths, so it 
 
 | Part | File |
 |---|---|
-| Background: 22,000 GPU particles morphing between 5 shapes while you scroll (neural sphere, k-means clusters, NDMI crop fields, pipeline helix, galaxy) | `src/three/ParticleField.tsx`, `formations.ts`, `particleShaders.ts` |
+| Background: up to 24,000 GPU particles (raw WebGL) morphing between 5 shapes while you scroll (neural sphere, k-means clusters, NDMI crop fields, pipeline helix, galaxy) | `src/gl/Cosmos.ts`, `formations.ts`, `shaders.ts` |
+| Scroll entrances (Web Animations API, off the main thread), scroll-linked effects and the shared frame loop | `src/lib/reveal.ts`, `useScrollTick.ts`, `ticker.ts` |
 | Live slime-mold (Physarum) simulation for Ain-Mizu, click to add water sources | `src/components/PhysarumSim.tsx` |
 | Procedural 3D smart city for UrbanTech | `src/three/CityScene.tsx` |
 | Project galleries with real screenshots and charts (`public/img/projects/`), full-screen viewer, interactive Olist schema and BarchaThon route | `src/components/ProjectGallery.tsx`, `src/components/viz/` |

@@ -14,7 +14,8 @@ interface Sub {
   order: number;
 }
 
-const subs: Sub[] = [];
+/** replaced, never mutated, so a subscriber can come or go while the list is being walked */
+let subs: readonly Sub[] = [];
 let raf = 0;
 let last = -1;
 
@@ -30,7 +31,7 @@ function frame(ms: number) {
   // after a background tab or a long task, clamp so nothing jumps
   const dt = last < 0 ? 1 / 60 : Math.min(Math.max(t - last, 0), 0.1);
   last = t;
-  const list = subs.slice(); // a subscriber may unsubscribe itself while ticking
+  const list = subs;
   for (let i = 0; i < list.length; i++) list[i].fn(t, dt);
   if (subs.length) raf = requestAnimationFrame(frame);
   else last = -1;
@@ -40,11 +41,10 @@ export function addTick(fn: TickFn, order: number = ORDER.dom): () => void {
   const sub: Sub = { fn, order };
   let i = subs.findIndex((s) => s.order > order);
   if (i < 0) i = subs.length;
-  subs.splice(i, 0, sub);
+  subs = [...subs.slice(0, i), sub, ...subs.slice(i)];
   if (!raf) raf = requestAnimationFrame(frame);
   return () => {
-    const k = subs.indexOf(sub);
-    if (k >= 0) subs.splice(k, 1);
+    subs = subs.filter((s) => s !== sub);
     if (!subs.length && raf) {
       cancelAnimationFrame(raf);
       raf = 0;

@@ -1,14 +1,14 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useInView } from 'framer-motion';
 import { ArrowRight, Download, Github, Mail, Trophy } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PROFILE } from '../data/profile';
-import { DUR, EASE as E, prefersReducedMotion, STAGGER } from '../lib/motion';
+import { viewport } from '../lib/layout';
+import { DUR, EASE, prefersReducedMotion, STAGGER } from '../lib/motion';
+import { enter, useEnterOn } from '../lib/reveal';
 import { scrollState } from '../lib/smoothScroll';
 import { addTick, ORDER } from '../lib/ticker';
 import { useIntroDone } from '../lib/useSceneState';
 import { LinkedinIcon, Magnetic } from './ui';
-
-const EASE = E.out;
 
 /** As the hero scrolls away its content lags behind the page and dims, so the next section takes over. */
 function useScrollOut<T extends HTMLElement>() {
@@ -18,16 +18,17 @@ function useScrollOut<T extends HTMLElement>() {
     if (!el || prefersReducedMotion()) return;
     let last = -1;
     const off = addTick(() => {
-      const vh = window.innerHeight;
-      const p = Math.min(1, Math.max(0, scrollState.y / (vh * 0.95)));
+      const p = Math.min(1, Math.max(0, scrollState.y / (viewport.h * 0.95)));
       if (Math.abs(p - last) < 0.0005) return;
       last = p;
       if (p >= 1) {
         el.style.visibility = 'hidden';
+        el.style.willChange = 'auto';
         return;
       }
       const fade = p < 0.12 ? 0 : (p - 0.12) / 0.88;
       el.style.visibility = '';
+      el.style.willChange = ''; // back to the class: its own layer, ready before the first scroll frame
       el.style.transform = p > 0 ? `translate3d(0,${(scrollState.y * 0.32).toFixed(1)}px,0)` : '';
       el.style.opacity = p > 0 ? String(1 - fade * fade * (3 - 2 * fade)) : '';
     }, ORDER.dom);
@@ -36,47 +37,49 @@ function useScrollOut<T extends HTMLElement>() {
   return ref;
 }
 
-function SplitName({ text, start, delay, gradient = false }: { text: string; start: boolean; delay: number; gradient?: boolean }) {
-  if (gradient) {
-    // gradient text (background-clip) can't paint through per-letter transforms, so this line moves as one piece
-    return (
-      <span className="block overflow-hidden pb-[0.08em]" aria-hidden>
-        <motion.span
-          className="text-gradient inline-block pr-[0.04em]"
-          initial={{ y: '110%', rotate: 4, opacity: 0 }}
-          animate={start ? { y: '0%', rotate: 0, opacity: 1 } : undefined}
-          transition={{ duration: DUR.slow, ease: EASE, delay }}
-        >
-          {text}
-        </motion.span>
-      </span>
-    );
-  }
+/** Fades and rises `delay` seconds after the detonation: the name leaves the blast first, the rest follows. */
+function Rise({ start, delay, className, children }: { start: boolean; delay: number; className?: string; children: ReactNode }) {
+  const ref = useEnterOn<HTMLDivElement>(start, (el) => enter(el, { y: 18, delay }));
   return (
-    <span className="block overflow-hidden pb-[0.08em]" aria-hidden>
-      {text.split('').map((ch, i) => (
-        <motion.span
-          key={i}
-          className="inline-block"
-          initial={{ y: '110%', rotate: 6, opacity: 0 }}
-          animate={start ? { y: '0%', rotate: 0, opacity: 1 } : undefined}
-          transition={{ duration: 1.1, ease: EASE, delay: delay + i * STAGGER.letter }}
-        >
-          {ch}
-        </motion.span>
-      ))}
+    <div ref={ref} className={className}>
+      {children}
+    </div>
+  );
+}
+
+function SplitName({ text, start, delay, gradient = false }: { text: string; start: boolean; delay: number; gradient?: boolean }) {
+  const ref = useEnterOn<HTMLSpanElement>(start, (el) =>
+    Array.from(el.children).forEach((ch, i) =>
+      enter(ch, gradient ? { y: '110%', tilt: -55, rotate: 3, perspective: 900, duration: DUR.slow, delay } : { y: '110%', tilt: -70, rotate: 5, perspective: 700, duration: 1.1, delay: delay + i * STAGGER.letter }),
+    ),
+  );
+  return (
+    <span ref={ref} className="block overflow-hidden pb-[0.08em]" aria-hidden>
+      {gradient ? (
+        // gradient text (background-clip) can't paint through per-letter transforms, so this line moves as one piece
+        <span className="text-gradient inline-block origin-bottom pr-[0.04em]">{text}</span>
+      ) : (
+        text.split('').map((ch, i) => (
+          <span key={i} className="inline-block origin-bottom">
+            {ch}
+          </span>
+        ))
+      )}
     </span>
   );
 }
 
 function RotatingWord({ words }: { words: string[] }) {
   const [i, setI] = useState(0);
+  const ref = useRef<HTMLSpanElement>(null);
+  const seen = useInView(ref);
   useEffect(() => {
+    if (!seen) return; // no point swapping words nobody sees while the rest of the page scrolls
     const id = window.setInterval(() => setI((v) => (v + 1) % words.length), 2400);
     return () => window.clearInterval(id);
-  }, [words.length]);
+  }, [seen, words.length]);
   return (
-    <span className="relative inline-grid align-bottom">
+    <span ref={ref} className="relative inline-grid align-bottom">
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
           key={words[i]}
@@ -84,7 +87,7 @@ function RotatingWord({ words }: { words: string[] }) {
           initial={{ y: '70%', opacity: 0 }}
           animate={{ y: '0%', opacity: 1 }}
           exit={{ y: '-70%', opacity: 0 }}
-          transition={{ duration: 0.6, ease: EASE }}
+          transition={{ duration: 0.7, ease: EASE.out }}
         >
           {words[i]}
         </motion.span>
@@ -154,39 +157,37 @@ function NotebookCell({ start, delay }: { start: boolean; delay: number }) {
 export default function Hero() {
   const start = useIntroDone();
   const content = useScrollOut<HTMLDivElement>();
-  // delays are seconds after the detonation: the name rises out of the blast, the rest follows it
-  const fade = (delay: number) => ({
-    initial: { opacity: 0, y: 18 },
-    animate: start ? { opacity: 1, y: 0 } : undefined,
-    transition: { duration: DUR.base, ease: EASE, delay },
-  });
 
   return (
     <section id="home" data-formation="0" className="relative flex min-h-[100svh] items-center pb-24 pt-28">
-      <div ref={content} className="container-x w-full">
+      <div ref={content} className="container-x w-full will-change-[transform,opacity]">
         <div className="max-w-3xl">
-          <motion.div {...fade(0.3)} className="chip chip-mint mb-7 w-fit">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
-            </span>
-            {PROFILE.role} · ESPRIT, {PROFILE.location}
-          </motion.div>
+          <Rise start={start} delay={0.3} className="mb-7 w-fit">
+            <div className="chip chip-mint">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
+              </span>
+              {PROFILE.role} · ESPRIT, {PROFILE.location}
+            </div>
+          </Rise>
 
           <h1 className="font-display text-[clamp(3.6rem,11vw,8.6rem)] font-bold leading-[0.9] tracking-[-0.045em] text-white" aria-label={PROFILE.name}>
             <SplitName text={PROFILE.first} start={start} delay={0.38} />
             <SplitName text={PROFILE.last} start={start} delay={0.52} gradient />
           </h1>
 
-          <motion.p {...fade(0.8)} className="mt-8 font-display text-2xl text-white/85 md:text-[2rem]">
-            I build <RotatingWord words={PROFILE.builds} />
-          </motion.p>
+          <Rise start={start} delay={0.8}>
+            <p className="mt-8 font-display text-2xl text-white/85 md:text-[2rem]">
+              I build <RotatingWord words={PROFILE.builds} />
+            </p>
+          </Rise>
 
-          <motion.p {...fade(0.9)} className="mt-5 max-w-xl text-lg leading-relaxed text-white/82 [text-shadow:0_2px_14px_rgba(5,7,13,0.95)]">
-            {PROFILE.intro}
-          </motion.p>
+          <Rise start={start} delay={0.9}>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/82 [text-shadow:0_2px_14px_rgba(5,7,13,0.95)]">{PROFILE.intro}</p>
+          </Rise>
 
-          <motion.div {...fade(1.0)} className="mt-10 flex flex-wrap items-center gap-3">
+          <Rise start={start} delay={1} className="mt-10 flex flex-wrap items-center gap-3">
             <Magnetic>
               <a href="#ain-mizu" className="btn-primary">
                 Explore my work <ArrowRight size={17} />
@@ -208,32 +209,32 @@ export default function Hero() {
                 <Github size={18} />
               </a>
             </div>
-          </motion.div>
+          </Rise>
 
-          <motion.a {...fade(1.1)} href="#ain-mizu" className="chip mt-8 w-fit !text-sm sm:hidden">
-            <Trophy size={14} className="text-ember-400" /> KIZUNA 2026 finalist · top 10 of 115
-          </motion.a>
+          <Rise start={start} delay={1.1} className="mt-8 sm:hidden">
+            <a href="#ain-mizu" className="chip w-fit !text-sm">
+              <Trophy size={14} className="text-ember-400" /> KIZUNA 2026 finalist · top 10 of 115
+            </a>
+          </Rise>
         </div>
       </div>
 
-      <motion.a
-        href="#ain-mizu"
-        {...fade(1.1)}
-        className="glass absolute bottom-8 left-1/2 hidden -translate-x-1/2 items-center gap-3 rounded-full px-4 py-2 text-sm text-white/88 transition hover:text-white sm:flex lg:left-auto lg:right-[max(1.5rem,calc((100vw-80rem)/2+2rem))] lg:translate-x-0"
-      >
-        <Trophy size={15} className="text-ember-400" /> KIZUNA 2026 finalist · top 10 of 115 teams
-      </motion.a>
+      <Rise start={start} delay={1.1} className="absolute bottom-8 left-1/2 hidden -translate-x-1/2 sm:block lg:left-auto lg:right-[max(1.5rem,calc((100vw-80rem)/2+2rem))] lg:translate-x-0">
+        <a href="#ain-mizu" className="glass flex items-center gap-3 rounded-full px-4 py-2 text-sm text-white/88 transition hover:text-white">
+          <Trophy size={15} className="text-ember-400" /> KIZUNA 2026 finalist · top 10 of 115 teams
+        </a>
+      </Rise>
 
-      <motion.div {...fade(1.25)} className="absolute bottom-[5.5rem] right-[max(1.5rem,calc((100vw-80rem)/2+2rem))] hidden xl:block">
+      <Rise start={start} delay={1.25} className="absolute bottom-[5.5rem] right-[max(1.5rem,calc((100vw-80rem)/2+2rem))] hidden xl:block">
         <NotebookCell start={start} delay={1.6} />
-      </motion.div>
+      </Rise>
 
-      <motion.div {...fade(1.4)} className="absolute bottom-8 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 lg:flex" aria-hidden>
+      <Rise start={start} delay={1.4} className="absolute bottom-8 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 lg:flex">
         <div className="flex h-9 w-5 justify-center rounded-full border border-white/25 pt-1.5">
           <span className="h-1.5 w-1 animate-scroll-dot rounded-full bg-white/70" />
         </div>
         <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-white/60">scroll</span>
-      </motion.div>
+      </Rise>
     </section>
   );
 }

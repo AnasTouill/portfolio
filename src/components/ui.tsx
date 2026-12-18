@@ -1,106 +1,75 @@
-import { animate, motion, useInView, useReducedMotion, useSpring, type Variants } from 'framer-motion';
-import { Children, cloneElement, Fragment, isValidElement, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from 'react';
-import { layoutVersion } from '../lib/layout';
-import { DUR, EASE, prefersReducedMotion, STAGGER } from '../lib/motion';
+import { animate, motion, useInView, useReducedMotion, useSpring } from 'framer-motion';
+import { Children, cloneElement, Fragment, isValidElement, useEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { viewport } from '../lib/layout';
+import { bezier, DUR, EASE, prefersReducedMotion, STAGGER } from '../lib/motion';
+import { enter, grow, POP, useReveal, type From } from '../lib/reveal';
 import { scrollState } from '../lib/smoothScroll';
 import { addTick, ORDER } from '../lib/ticker';
+import { useScrollTick } from '../lib/useScrollTick';
 
 /**
  * Fade in when scrolled into view: rises by `y`, slides by `x`, and with `tilt` (degrees) tips up
- * from its bottom edge in 3D. Transform + opacity only, so it stays on the GPU.
+ * from its bottom edge in 3D.
  */
 export function Reveal({ children, delay = 0, y = 26, x = 0, tilt = 0, className }: { children: ReactNode; delay?: number; y?: number; x?: number; tilt?: number; className?: string }) {
+  const ref = useReveal<HTMLDivElement>((el) => enter(el, { x, y, tilt, delay, duration: tilt ? DUR.slow : DUR.base }));
   return (
-    <motion.div
-      className={className}
-      style={tilt ? { transformPerspective: 1200, originY: 1 } : undefined}
-      initial={{ opacity: 0, y, x, rotateX: tilt }}
-      whileInView={{ opacity: 1, y: 0, x: 0, rotateX: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: tilt ? DUR.slow : DUR.base, ease: EASE.out, delay }}
-    >
+    <div ref={ref} className={className} style={tilt ? { transformOrigin: '50% 100%' } : undefined}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 
 /**
  * Curtain reveal for media: the frame wipes open upward while the content settles from a slight
- * zoom. The clip is removed once open, so shadows and glows outside the frame come back.
- * Styles are set imperatively so a React re-render never puts the curtain back.
+ * zoom. Two layers sliding in opposite directions draw the curtain (no clip-path, so nothing is
+ * repainted), and the clip goes once it is open, so shadows and glows outside the frame come back.
  */
-export function MaskReveal({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
-  const outer = useRef<HTMLDivElement>(null);
-  const inner = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const o = outer.current;
-    const i = inner.current;
-    if (!o || !i || prefersReducedMotion()) return;
-    const closed = 'inset(100% 0% 0% 0%)';
-    o.style.clipPath = closed;
-    i.style.transform = 'scale(1.14)';
-    let stop: (() => void) | null = null;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        io.disconnect();
-        const a = animate(o, { clipPath: [closed, 'inset(0% 0% 0% 0%)'] }, { duration: 1.25, ease: EASE.inOut, delay });
-        const b = animate(i, { scale: [1.14, 1] }, { duration: 1.5, ease: EASE.out, delay });
-        stop = () => {
-          a.stop();
-          b.stop();
-        };
-        Promise.all([a, b]).then(() => {
-          o.style.clipPath = '';
-          i.style.transform = '';
-        });
-      },
-      { rootMargin: '0px 0px -10% 0px' },
-    );
-    io.observe(o);
-    return () => {
-      io.disconnect();
-      stop?.();
-      o.style.clipPath = '';
-      i.style.transform = '';
+export function MaskReveal({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
+  const ref = useReveal<HTMLDivElement>((root) => {
+    const frame = root.firstElementChild as HTMLElement;
+    const inner = frame.firstElementChild as HTMLElement;
+    const opts: KeyframeAnimationOptions = { duration: 1150, delay: delay * 1000, easing: bezier(EASE.inOut), fill: 'both' };
+    frame.style.overflow = 'hidden';
+    const a = frame.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0%)' }], opts);
+    const b = inner.animate([{ transform: 'translateY(-100%) scale(1.08)' }, { transform: 'translateY(0%) scale(1)' }], opts);
+    a.onfinish = () => {
+      frame.style.overflow = '';
+      a.cancel();
+      b.cancel();
     };
-  }, [delay]);
+  });
   return (
-    <div ref={outer} className={className}>
-      <div ref={inner} className="h-full w-full origin-center">
-        {children}
+    <div ref={ref}>
+      <div>
+        <div className="origin-center">{children}</div>
       </div>
     </div>
   );
 }
 
 type StaggerKind = 'rise' | 'pop' | 'slide';
-const staggerItem: Record<StaggerKind, Variants> = {
-  rise: { hidden: { opacity: 0, y: 22 }, show: { opacity: 1, y: 0, transition: { duration: DUR.base, ease: EASE.out } } },
-  pop: { hidden: { opacity: 0, scale: 0.8, y: 8 }, show: { opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 420, damping: 24 } } },
-  slide: { hidden: { opacity: 0, x: -24 }, show: { opacity: 1, x: 0, transition: { duration: DUR.base, ease: EASE.out } } },
+const KINDS: Record<StaggerKind, From> = {
+  rise: { y: 26 },
+  pop: { scale: 0.82, y: 8, duration: 0.55, ease: POP },
+  slide: { x: -24 },
 };
 
 /** Children marked with StaggerItem enter one after another the first time the group is seen. */
-export function Stagger({ as = 'div', children, className, stagger = STAGGER.item, delay = 0 }: { as?: 'div' | 'ul'; children: ReactNode; className?: string; stagger?: number; delay?: number }) {
-  const Tag = as === 'ul' ? motion.ul : motion.div;
+export function Stagger({ as: Tag = 'div', children, className, stagger = STAGGER.item, delay = 0 }: { as?: 'div' | 'ul' | 'ol'; children: ReactNode; className?: string; stagger?: number; delay?: number }) {
+  const ref = useReveal<HTMLElement>((el) =>
+    el.querySelectorAll<HTMLElement>('[data-kind]').forEach((item, i) => enter(item, { ...KINDS[item.dataset.kind as StaggerKind], delay: delay + i * stagger })),
+  );
   return (
-    <Tag
-      className={className}
-      initial="hidden"
-      whileInView="show"
-      viewport={{ once: true, amount: 0.25 }}
-      variants={{ hidden: {}, show: { transition: { staggerChildren: stagger, delayChildren: delay } } }}
-    >
+    <Tag ref={ref as never} className={className}>
       {children}
     </Tag>
   );
 }
 
-export function StaggerItem({ as = 'div', kind = 'rise', children, className }: { as?: 'div' | 'li' | 'span'; kind?: StaggerKind; children: ReactNode; className?: string }) {
-  const Tag = as === 'li' ? motion.li : as === 'span' ? motion.span : motion.div;
+export function StaggerItem({ as: Tag = 'div', kind = 'rise', children, className }: { as?: 'div' | 'li' | 'span'; kind?: StaggerKind; children: ReactNode; className?: string }) {
   return (
-    <Tag className={className} variants={staggerItem[kind]}>
+    <Tag className={className} data-kind={kind}>
       {children}
     </Tag>
   );
@@ -204,129 +173,80 @@ function toWords(node: ReactNode, out: ReactNode[]) {
   });
 }
 
-const wordsParent: Variants = { hidden: {}, show: {} };
-const wordVariant: Variants = {
-  hidden: { y: '110%', rotate: 3 },
-  show: { y: '0%', rotate: 0, transition: { duration: DUR.slow, ease: EASE.out } },
-};
-
-/** for display headlines: each word also swings up from lying back in 3D */
-const wordTilt: Variants = {
-  hidden: { y: '115%', rotateX: -80, opacity: 0 },
-  show: { y: '0%', rotateX: 0, opacity: 1, transition: { duration: DUR.slow * 1.1, ease: EASE.out } },
-};
-
 /** Words rise out of their own masks, one after another, the first time the line is seen. */
 export function SplitReveal({ children, delay = 0, className, tilt = false }: { children: ReactNode; delay?: number; className?: string; tilt?: boolean }) {
   const words: ReactNode[] = [];
   toWords(children, words);
+  const ref = useReveal<HTMLSpanElement>((el) =>
+    el.querySelectorAll('[data-word]').forEach((w, i) =>
+      // `tilt` is for display headlines: each word also swings up from lying back in 3D
+      enter(w, { ...(tilt ? { y: '115%', tilt: -80, perspective: 700 } : { y: '110%', rotate: 3 }), duration: DUR.slow, delay: delay + i * STAGGER.word }),
+    ),
+  );
   return (
-    <motion.span
-      className={className}
-      initial="hidden"
-      whileInView="show"
-      viewport={{ once: true, amount: 0.4 }}
-      variants={wordsParent}
-      transition={{ staggerChildren: STAGGER.word, delayChildren: delay }}
-    >
+    <span ref={ref} className={className}>
       {words.map((w, i) =>
         w === ' ' ? (
           ' '
         ) : (
           <span key={i} className="-mb-[0.14em] inline-block overflow-hidden pb-[0.14em] align-bottom">
-            <motion.span
-              className={`inline-block ${tilt ? 'origin-bottom' : 'origin-bottom-left'}`}
-              style={tilt ? { transformPerspective: 700 } : undefined}
-              variants={tilt ? wordTilt : wordVariant}
-            >
+            <span data-word="" className={`inline-block ${tilt ? 'origin-bottom' : 'origin-bottom-left'}`}>
               {w}
-            </motion.span>
+            </span>
           </span>
         ),
       )}
-    </motion.span>
+    </span>
   );
 }
 
-/**
- * Moves an element against the scroll by `speed` times its distance from the viewport centre.
- * Runs on the shared ticker (in step with the smooth scroll) only while the element is near the
- * viewport, and reads layout only when the page layout has changed.
- */
+/** Moves an element against the scroll by `speed` times its distance from the viewport centre. */
 export function useParallax<T extends HTMLElement>(speed: number) {
   const ref = useRef<T>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || prefersReducedMotion()) return;
-    let top = 0;
-    let h = 0;
-    let applied = 0;
-    let ver = -1;
-    let off: (() => void) | null = null;
-    const tick = () => {
-      const v = layoutVersion();
-      if (v !== ver) {
-        ver = v;
-        const r = el.getBoundingClientRect();
-        top = r.top + window.scrollY - applied;
-        h = r.height;
-      }
-      const y = -(top + h / 2 - scrollState.y - window.innerHeight / 2) * speed;
-      if (Math.abs(y - applied) < 0.05) return;
-      applied = y;
-      el.style.transform = `translate3d(0,${y.toFixed(2)}px,0)`;
-    };
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting && !off) {
-          ver = -1;
-          off = addTick(tick, ORDER.dom);
-        } else if (!e.isIntersecting && off) {
-          off();
-          off = null;
-        }
-      },
-      { rootMargin: '25% 0px' },
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      off?.();
-    };
-  }, [speed]);
+  const applied = useRef(0);
+  useScrollTick(ref, (box) => {
+    const y = -(box.top + box.h / 2 - scrollState.y - viewport.h / 2) * speed;
+    if (Math.abs(y - applied.current) < 0.05 || !ref.current) return;
+    applied.current = y;
+    ref.current.style.transform = `translate3d(0,${y.toFixed(2)}px,0)`;
+  });
   return ref;
 }
 
-/** Section hairlines draw themselves the first time each section is reached (one observer for all). */
-export function useSectionLines() {
+/**
+ * Watches the page sections: hairlines draw themselves the first time each one is reached, and
+ * sections off screen are marked `data-idle`, which pauses their looping CSS animations.
+ */
+export function useSectionWatch() {
   useEffect(() => {
-    const io = new IntersectionObserver(
+    const lines = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
           if (!e.isIntersecting) continue;
           e.target.classList.add('is-inview');
-          io.unobserve(e.target);
+          lines.unobserve(e.target);
         }
       },
       { rootMargin: '0px 0px -12% 0px' },
     );
-    document.querySelectorAll('.section').forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    const idle = new IntersectionObserver((entries) => entries.forEach((e) => e.target.toggleAttribute('data-idle', !e.isIntersecting)), { rootMargin: '10% 0px' });
+    document.querySelectorAll('.section').forEach((el) => lines.observe(el));
+    document.querySelectorAll('#home, .section').forEach((el) => idle.observe(el));
+    return () => {
+      lines.disconnect();
+      idle.disconnect();
+    };
   }, []);
 }
 
-const labelParent: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.08 } } };
-const labelItem: Variants = {
-  hidden: { opacity: 0, y: 10 },
-  show: { opacity: 1, y: 0, transition: { duration: DUR.base, ease: EASE.out } },
-};
-const labelLine: Variants = {
-  hidden: { scaleX: 0 },
-  show: { scaleX: 1, transition: { duration: DUR.base, ease: EASE.out } },
-};
-
 export function SectionHeading({ index, label, title, intro }: { index: string; label: string; title: ReactNode; intro?: ReactNode }) {
   const num = useParallax<HTMLSpanElement>(0.16);
+  const bar = useReveal<HTMLDivElement>((el) => {
+    const [n, line, text] = el.children;
+    enter(n, { y: 10 });
+    grow(line, DUR.base, 0.08);
+    enter(text, { y: 10, delay: 0.16 });
+  });
   return (
     <div className="relative mb-12 md:mb-16">
       {/* big outlined section number, drifting slower than the page */}
@@ -334,19 +254,13 @@ export function SectionHeading({ index, label, title, intro }: { index: string; 
         {index}
       </span>
       <div className="relative max-w-3xl">
-        <motion.div
-          className="flex items-center gap-3 font-mono text-[13px] font-medium uppercase tracking-[0.26em] text-mint-300"
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, amount: 0.8 }}
-          variants={labelParent}
-        >
-          <motion.span variants={labelItem}>{index}</motion.span>
-          <motion.span className="h-px w-10 origin-left bg-mint-300/60" variants={labelLine} />
-          <motion.span className="text-white/90" variants={labelItem}>
+        <div ref={bar} className="flex items-center gap-3 font-mono text-[13px] font-medium uppercase tracking-[0.26em] text-mint-300">
+          <span>{index}</span>
+          <span className="h-px w-10 origin-left bg-mint-300/60" />
+          <span className="text-white/90">
             <Scramble text={label} delay={0.15} />
-          </motion.span>
-        </motion.div>
+          </span>
+        </div>
         <h2 className="mt-5 font-display text-[2.6rem] font-semibold leading-[1.04] tracking-tight text-white [text-shadow:0_4px_30px_rgba(5,7,13,0.9)] md:text-6xl">
           <SplitReveal delay={0.12}>{title}</SplitReveal>
         </h2>
@@ -396,7 +310,9 @@ export function Magnetic({ children, strength = 0.28, className }: { children: R
 /** 3D tilt + cursor spotlight card. Promoted to its own layer only while hovered. */
 export function TiltCard({ children, className, max = 7 }: { children: ReactNode; className?: string; max?: number }) {
   const ref = useRef<HTMLDivElement>(null);
-  const rect = useRef<DOMRect | null>(null);
+  const light = useRef<HTMLDivElement>(null);
+  /** measured on enter, in page coordinates, so scrolling under a resting cursor doesn't skew it */
+  const box = useRef<{ left: number; top: number; w: number; h: number } | null>(null);
   const rx = useSpring(0, { stiffness: 140, damping: 18 });
   const ry = useSpring(0, { stiffness: 140, damping: 18 });
   const reduce = useReducedMotion();
@@ -408,30 +324,31 @@ export function TiltCard({ children, className, max = 7 }: { children: ReactNode
       onPointerEnter={(e) => {
         const el = ref.current;
         if (!el || e.pointerType !== 'mouse') return;
-        rect.current = el.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        box.current = { left: r.left, top: r.top + scrollState.y, w: r.width, h: r.height };
         el.style.willChange = 'transform';
       }}
       onPointerMove={(e) => {
-        const el = ref.current;
-        const r = rect.current;
-        if (!el || !r || e.pointerType !== 'mouse') return;
-        const px = (e.clientX - r.left) / r.width;
-        const py = (e.clientY - r.top) / r.height;
-        el.style.setProperty('--mx', `${px * 100}%`);
-        el.style.setProperty('--my', `${py * 100}%`);
+        const b = box.current;
+        if (!b || e.pointerType !== 'mouse') return;
+        const px = (e.clientX - b.left) / b.w;
+        const py = (e.clientY + scrollState.y - b.top) / b.h;
+        // set on the light itself: on the card, the variables would restyle everything inside it
+        light.current?.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+        light.current?.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
         if (reduce) return;
         ry.set((px - 0.5) * max * 2);
         rx.set(-(py - 0.5) * max * 2);
       }}
       onPointerLeave={() => {
-        rect.current = null;
+        box.current = null;
         if (ref.current) ref.current.style.willChange = '';
         rx.set(0);
         ry.set(0);
       }}
     >
       {children}
-      <div className="spotlight" aria-hidden />
+      <div ref={light} className="spotlight" aria-hidden />
     </motion.div>
   );
 }

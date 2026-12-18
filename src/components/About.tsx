@@ -1,17 +1,27 @@
-import { motion } from 'framer-motion';
 import { MapPin } from 'lucide-react';
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import { LANGUAGES, PROFILE, STATS } from '../data/profile';
 import { srcSet, thumb } from '../lib/images';
-import { layoutVersion } from '../lib/layout';
-import { EASE, prefersReducedMotion } from '../lib/motion';
+import { viewport } from '../lib/layout';
+import { enter, grow, useReveal } from '../lib/reveal';
 import { mulberry32 } from '../lib/rng';
 import { sceneState } from '../lib/sceneState';
 import { scrollState } from '../lib/smoothScroll';
-import { addTick, damp, ORDER } from '../lib/ticker';
+import { damp } from '../lib/ticker';
+import { useScrollTick } from '../lib/useScrollTick';
 import { Counter, Reveal, SectionHeading } from './ui';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+const placed = new WeakMap<HTMLElement, string>();
+/** Moves a layer, rounded to a tenth of a pixel; an unchanged position writes nothing. */
+function move(node: HTMLElement | null, x: number, y: number) {
+  if (!node) return;
+  const v = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+  if (placed.get(node) === v) return;
+  placed.set(node, v);
+  node.style.transform = v;
+}
 
 /** Dust drifting around the portrait, some behind the figure and some in front (fixed seed). */
 const MOTES = (() => {
@@ -72,71 +82,35 @@ function Portrait() {
   const front = useRef<HTMLDivElement>(null);
   const light = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const el = root.current;
-    if (!el || prefersReducedMotion()) return;
-    const layers: [HTMLDivElement | null, number][] = [
-      [back.current, -0.6],
-      [rings.current, -0.3],
-      [figure.current, 0.1],
-      [front.current, 0.75],
-    ];
-    let top = 0;
-    let left = 0;
-    let w = 1;
-    let h = 1;
-    let ver = -1;
-    let px = 0;
-    let py = 0;
-    let lx = 0.32;
-    let ly = 0.28;
-    let off: (() => void) | null = null;
+  /** smoothed pointer (px, py) and light position (lx, ly) */
+  const m = useRef({ px: 0, py: 0, lx: 0.32, ly: 0.28 }).current;
 
-    const tick = (t: number, dt: number) => {
-      const v = layoutVersion();
-      if (v !== ver) {
-        ver = v;
-        const r = el.getBoundingClientRect();
-        top = r.top + window.scrollY;
-        left = r.left;
-        w = r.width;
-        h = r.height;
-      }
-      const vh = window.innerHeight;
+  useScrollTick(
+    root,
+    ({ top, left, w, h }, t, dt) => {
+      const vh = viewport.h;
       const y0 = top - scrollState.y; // portrait top in the viewport
       const p = sceneState.pointer;
-      const rx = ((p.x * 0.5 + 0.5) * window.innerWidth - left) / w; // pointer in portrait space (0..1 inside)
+      const rx = ((p.x * 0.5 + 0.5) * viewport.w - left) / w; // pointer in portrait space (0..1 inside)
       const ry = ((0.5 - p.y * 0.5) * vh - y0) / h;
       // the light follows the cursor, or drifts slowly across the figure on its own
-      lx = damp(lx, p.active ? clamp(rx, -0.25, 1.25) : 0.5 + 0.3 * Math.sin(t * 0.33), 3, dt);
-      ly = damp(ly, p.active ? clamp(ry, -0.25, 1.25) : 0.3 + 0.12 * Math.sin(t * 0.25 + 1.3), 3, dt);
-      if (light.current) light.current.style.transform = `translate3d(${((lx - 0.5) * w).toFixed(1)}px,${((ly - 0.5) * h).toFixed(1)}px,0)`;
+      m.lx = damp(m.lx, p.active ? clamp(rx, -0.25, 1.25) : 0.5 + 0.3 * Math.sin(t * 0.33), 3, dt);
+      m.ly = damp(m.ly, p.active ? clamp(ry, -0.25, 1.25) : 0.3 + 0.12 * Math.sin(t * 0.25 + 1.3), 3, dt);
+      move(light.current, (m.lx - 0.5) * w, (m.ly - 0.5) * h);
       // depth: pointer offset plus a little scroll parallax as the portrait crosses the screen
-      px = damp(px, p.active ? clamp((rx - 0.5) * 2, -1.5, 1.5) : 0, 2.5, dt);
-      py = damp(py, p.active ? clamp((ry - 0.5) * 2, -1.5, 1.5) : 0, 2.5, dt);
+      m.px = damp(m.px, p.active ? clamp((rx - 0.5) * 2, -1.5, 1.5) : 0, 2.5, dt);
+      m.py = damp(m.py, p.active ? clamp((ry - 0.5) * 2, -1.5, 1.5) : 0, 2.5, dt);
       const s = (y0 + h / 2 - vh / 2) / vh;
-      for (const [node, d] of layers) if (node) node.style.transform = `translate3d(${(px * d * 12).toFixed(2)}px,${(py * d * 12 + s * d * 46).toFixed(2)}px,0)`;
-    };
+      const layer = (node: HTMLDivElement | null, d: number) => move(node, m.px * d * 12, m.py * d * 12 + s * d * 46);
+      layer(back.current, -0.6);
+      layer(rings.current, -0.3);
+      layer(figure.current, 0.1);
+      layer(front.current, 0.75);
+    },
+    '10% 0px',
+  );
 
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting && !off) {
-          ver = -1;
-          off = addTick(tick, ORDER.dom);
-        } else if (!e.isIntersecting && off) {
-          off();
-          off = null;
-        }
-      },
-      { rootMargin: '10% 0px' },
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      off?.();
-    };
-  }, []);
-
+  const place = useReveal<HTMLDivElement>((el) => enter(el, { y: 12, delay: 0.4 }));
   const mask = `url(${thumb(PROFILE.photo)})`;
   return (
     <div ref={root} className="relative mx-auto -mt-8 w-full max-w-[620px] lg:-mt-24">
@@ -179,20 +153,15 @@ function Portrait() {
           <Motes front />
         </div>
       </div>
-      <motion.div
-        className="glass absolute -bottom-2 left-1/2 flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm text-white/80"
-        initial={{ opacity: 0, x: '-50%', y: 12 }}
-        whileInView={{ opacity: 1, x: '-50%', y: 0 }}
-        viewport={{ once: true, amount: 1 }}
-        transition={{ duration: 0.9, ease: EASE.out, delay: 0.4 }}
-      >
+      <div ref={place} className="glass absolute -bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm text-white/80">
         <MapPin size={14} className="text-mint-300" /> Based in {PROFILE.location}
-      </motion.div>
+      </div>
     </div>
   );
 }
 
 export default function About() {
+  const bars = useReveal<HTMLUListElement>((ul) => ul.querySelectorAll('[data-bar]').forEach((b, i) => grow(b, 1.4, 0.1 * i)));
   return (
     <section id="about" data-formation="1" data-o="0.32" data-y="-0.35" className="section">
       <div className="container-x">
@@ -226,22 +195,15 @@ export default function About() {
 
             <Reveal className="mt-10">
               <h3 className="font-mono text-xs uppercase tracking-[0.25em] text-white/70">Languages</h3>
-              <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-                {LANGUAGES.map((l, i) => (
+              <ul ref={bars} className="mt-4 grid gap-4 sm:grid-cols-2">
+                {LANGUAGES.map((l) => (
                   <li key={l.name}>
                     <div className="flex items-baseline justify-between text-sm">
                       <span className="font-medium text-white/85">{l.name}</span>
                       <span className="text-white/70">{l.level}</span>
                     </div>
                     <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.07]">
-                      <motion.div
-                        className="h-full origin-left rounded-full bg-gradient-to-r from-mint-300 to-azure-400"
-                        style={{ width: `${l.pct}%` }}
-                        initial={{ scaleX: 0 }}
-                        whileInView={{ scaleX: 1 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 1.4, ease: EASE.out, delay: 0.1 * i }}
-                      />
+                      <div data-bar="" className="h-full origin-left rounded-full bg-gradient-to-r from-mint-300 to-azure-400" style={{ width: `${l.pct}%` }} />
                     </div>
                   </li>
                 ))}

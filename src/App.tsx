@@ -13,25 +13,33 @@ import Nav from './components/Nav';
 import Preloader from './components/Preloader';
 import Projects from './components/Projects';
 import Skills from './components/Skills';
-import { useSectionLines } from './components/ui';
+import { useSectionWatch } from './components/ui';
+import { stageAtLeast, subscribe } from './lib/sceneState';
 import { initSmoothScroll, scrollToId } from './lib/smoothScroll';
-import { useIntroDone } from './lib/useSceneState';
 
 export default function App() {
   const reduced = useReducedMotion() ?? false;
-  const introDone = useIntroDone();
 
   useEffect(() => initSmoothScroll(reduced), [reduced]);
-  useSectionLines();
+  useSectionWatch();
 
-  // deep links: /#projects lands on that section once the intro lets go of the scroll
+  // deep links: /#projects lands on that section once the intro lets go of the scroll. Subscribed
+  // directly (no state here), so the detonation doesn't re-render the whole page on its first frame.
   useEffect(() => {
-    if (!introDone) return;
-    const id = window.location.hash.slice(1);
-    if (!id || !document.getElementById(id)) return;
-    const timer = window.setTimeout(() => scrollToId(id), 500);
-    return () => window.clearTimeout(timer);
-  }, [introDone]);
+    let timer = 0;
+    const check = () => {
+      if (timer || !stageAtLeast('bang')) return;
+      const id = window.location.hash.slice(1);
+      if (!id || !document.getElementById(id)) return;
+      timer = window.setTimeout(() => scrollToId(id), 500);
+    };
+    check();
+    const off = subscribe(check);
+    return () => {
+      off();
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   // in-page links (#about, #ain-mizu...) use the smooth scroller
   useEffect(() => {

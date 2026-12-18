@@ -1,4 +1,5 @@
 import Lenis from 'lenis';
+import { layoutVersion, viewport } from './layout';
 import { addTick, damp, ORDER } from './ticker';
 
 let lenis: Lenis | null = null;
@@ -16,12 +17,15 @@ function startScrollTick() {
   if (removeTick) return;
   let prev = window.scrollY;
   let max = 1;
-  let frames = 0;
+  let ver = -1;
   removeTick = addTick((t, dt) => {
     lenis?.raf(t * 1000);
     const y = lenis ? lenis.animatedScroll : window.scrollY;
-    // scrollHeight forces a layout: refresh it a few times per second, not every frame
-    if (frames++ % 20 === 0) max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    // scrollHeight forces a layout: read it again only when the page has been resized
+    if (ver !== layoutVersion()) {
+      ver = layoutVersion();
+      max = Math.max(1, document.documentElement.scrollHeight - viewport.h);
+    }
     const v = dt > 0 ? (y - prev) / dt : 0;
     prev = y;
     scrollState.y = y;
@@ -34,7 +38,7 @@ function startScrollTick() {
 export function initSmoothScroll(reduced: boolean): () => void {
   startScrollTick();
   if (reduced) return () => {};
-  lenis = new Lenis({ lerp: 0.1, smoothWheel: true, wheelMultiplier: 1, autoRaf: false });
+  lenis = new Lenis({ lerp: 0.09, smoothWheel: true, wheelMultiplier: 1, autoRaf: false });
   if (locks > 0) lenis.stop();
   return () => {
     lenis?.destroy();
@@ -42,15 +46,19 @@ export function initSmoothScroll(reduced: boolean): () => void {
   };
 }
 
+/** jumps ease in as well as out, and take a little longer the further they go */
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const jumpTime = (px: number) => Math.min(2, 0.9 + Math.abs(px) / 6000);
+
 export function scrollToId(id: string): void {
   const el = document.getElementById(id);
   if (!el) return;
-  if (lenis) lenis.scrollTo(el, { offset: id === 'home' ? 0 : -56, duration: 1.5 });
+  if (lenis) lenis.scrollTo(el, { offset: id === 'home' ? 0 : -56, duration: jumpTime(el.getBoundingClientRect().top), easing: easeInOut });
   else el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 export function scrollToTop(): void {
-  if (lenis) lenis.scrollTo(0, { duration: 1.6 });
+  if (lenis) lenis.scrollTo(0, { duration: jumpTime(scrollState.y), easing: easeInOut });
   else window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

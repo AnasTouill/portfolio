@@ -3,11 +3,36 @@ import { ChevronLeft, ChevronRight, Maximize2, MousePointerClick, Trophy } from 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ProjectMedia } from '../data/profile';
 import { srcSet, thumb } from '../lib/images';
+import { EASE } from '../lib/motion';
 import { GalleryViewer } from './Effects';
 
 export type Slide = (ProjectMedia & { kind: 'image' }) | { kind: 'node'; caption: string; label: string; node: () => ReactNode };
 
 const DURATION = 4.5; // seconds per image while auto-playing
+const SIZES = '(min-width: 1024px) 62vw, 100vw';
+
+/**
+ * Blurred backdrop in the colours of the current image. The picture is drawn once onto a 24x14
+ * canvas that the browser stretches: the same soft glow as a 64 px CSS blur, which would have to be
+ * computed again on every frame the page scrolls.
+ */
+function Ambient({ src }: { src: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const g = ref.current?.getContext('2d');
+    if (!g) return;
+    const im = new Image();
+    im.onload = () => {
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(im, 0, 0, 24, 14);
+    };
+    im.src = thumb(src);
+    return () => {
+      im.onload = null;
+    };
+  }, [src]);
+  return <canvas ref={ref} width={24} height={14} className="h-full w-full" />;
+}
 
 /**
  * Visual-first project media: big stage with crossfade + Ken Burns, blurred ambient backdrop,
@@ -52,6 +77,17 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
     return () => window.clearTimeout(id);
   }, [playing, i, slides]);
 
+  // fetch and decode the next picture ahead of time, so the crossfade never starts on a blank frame
+  useEffect(() => {
+    const next = slides[(i + 1) % slides.length];
+    if (!playing || next.kind !== 'image') return;
+    const im = new Image();
+    im.sizes = SIZES;
+    im.srcset = srcSet(next.src) ?? '';
+    im.src = next.src;
+    im.decode?.().catch(() => {});
+  }, [playing, i, slides]);
+
   // a swipe must not also count as a click that opens the viewer
   const dragged = useRef(false);
   const openViewer = () => {
@@ -70,14 +106,15 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
         {s.kind === 'image' && s.bg !== 'white' && (
           <motion.div
             key={`amb-${s.src}`}
-            className="absolute -inset-16 opacity-50 blur-3xl"
-            style={{ backgroundImage: `url(${thumb(s.src)})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+            className="absolute -inset-16 opacity-50"
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.5 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.9 }}
             aria-hidden
-          />
+          >
+            <Ambient src={s.src} />
+          </motion.div>
         )}
       </AnimatePresence>
       <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-black/70" aria-hidden />
@@ -98,7 +135,7 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
               initial="enter"
               animate="center"
               exit="exit"
-              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.75, ease: EASE.out }}
             >
               {s.kind === 'image' ? (
                 <motion.button
@@ -124,7 +161,7 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
                   <img
                     src={s.src}
                     srcSet={srcSet(s.src)}
-                    sizes="(min-width: 1024px) 62vw, 100vw"
+                    sizes={SIZES}
                     alt={s.caption}
                     draggable={false}
                     loading="lazy"
@@ -164,7 +201,7 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.3 }}
-                className={`hidden items-center gap-2 text-[15px] font-semibold sm:flex ${s.kind === 'image' && s.bg === 'white' ? 'w-fit rounded-full bg-ink-950/85 px-3 py-1 text-white' : 'text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]'}`}
+                className={`hidden items-center gap-2 text-[15px] font-semibold sm:flex ${s.kind === 'image' && s.bg === 'white' ? 'w-fit rounded-full bg-ink-950/85 px-3 py-1 text-white' : 'text-white ![text-shadow:0_2px_8px_rgba(0,0,0,0.9)]'}`}
               >
                 {s.kind === 'node' && <MousePointerClick size={15} style={{ color: accent }} />}
                 {s.caption}

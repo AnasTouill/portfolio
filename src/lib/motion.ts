@@ -1,13 +1,16 @@
 /**
- * One motion language for the whole site: every entrance uses the same expo-out curve and the
+ * One motion language for the whole site: every entrance uses the same soft landing curve and the
  * same few durations, so sections feel related instead of individually animated.
  */
 export const EASE = {
-  /** entrances: fast start, long soft landing */
-  out: [0.16, 1, 0.3, 1] as const,
+  /** entrances: quick start, long soft landing */
+  out: [0.22, 1, 0.36, 1] as const,
   /** things that travel between two resting states (menus, curtains) */
-  inOut: [0.76, 0, 0.24, 1] as const,
+  inOut: [0.65, 0, 0.35, 1] as const,
 };
+
+/** the same curves for CSS and the Web Animations API */
+export const bezier = (e: readonly number[]): string => `cubic-bezier(${e.join(',')})`;
 
 export const DUR = {
   micro: 0.35,
