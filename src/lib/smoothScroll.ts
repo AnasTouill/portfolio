@@ -6,6 +6,24 @@ let lenis: Lenis | null = null;
 let locks = 0;
 
 /**
+ * Lenis lands softly but starts abruptly: every wheel notch moves its target at once. The notches are
+ * collected in `goal` instead and a leading point glides toward it, with Lenis following that point,
+ * so the page picks up speed as gently as it loses it. null = nothing on the way.
+ */
+let lead: { at: number; goal: number } | null = null;
+let follow: ((target: number, options: object) => void) | null = null;
+const LEAD = 16;
+const LERP = 0.1;
+
+function stepLead(dt: number) {
+  if (!lead || !follow) return;
+  lead.at = damp(lead.at, lead.goal, LEAD, dt);
+  const there = Math.abs(lead.goal - lead.at) < 0.5;
+  follow(there ? lead.goal : lead.at, { programmatic: false, lerp: LERP });
+  if (there) lead = null;
+}
+
+/**
  * Live scroll readout for animation code, refreshed once per frame before anything else runs.
  * `velocity` is in px/s (smoothed, signed); `progress` is 0..1 over the whole page.
  */
@@ -19,6 +37,7 @@ function startScrollTick() {
   let max = 1;
   let ver = -1;
   removeTick = addTick((t, dt) => {
+    stepLead(dt);
     lenis?.raf(t * 1000);
     const y = lenis ? lenis.animatedScroll : window.scrollY;
     // scrollHeight forces a layout: read it again only when the page has been resized
@@ -38,11 +57,26 @@ function startScrollTick() {
 export function initSmoothScroll(reduced: boolean): () => void {
   startScrollTick();
   if (reduced) return () => {};
-  lenis = new Lenis({ lerp: 0.09, smoothWheel: true, wheelMultiplier: 1, autoRaf: false });
+  const l = new Lenis({ lerp: LERP, smoothWheel: true, wheelMultiplier: 1, autoRaf: false });
+  const scrollTo = l.scrollTo.bind(l);
+  follow = scrollTo;
+  l.scrollTo = (target, options) => {
+    // jumps to a section (and anything else we start ourselves) take over from the wheel
+    if (options?.programmatic !== false || typeof target !== 'number') {
+      lead = null;
+      scrollTo(target, options);
+      return;
+    }
+    lead ??= { at: l.targetScroll, goal: l.targetScroll };
+    lead.goal = Math.min(l.limit, Math.max(0, lead.goal + target - l.targetScroll));
+  };
+  lenis = l;
   if (locks > 0) lenis.stop();
   return () => {
     lenis?.destroy();
     lenis = null;
+    lead = null;
+    follow = null;
   };
 }
 
@@ -67,6 +101,7 @@ export function lockScroll(lock: boolean): void {
   locks = Math.max(0, locks + (lock ? 1 : -1));
   const locked = locks > 0;
   document.documentElement.classList.toggle('scroll-locked', locked);
+  lead = null;
   if (lenis) {
     if (locked) lenis.stop();
     else lenis.start();

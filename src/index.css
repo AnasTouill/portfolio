@@ -5,12 +5,24 @@
 :root {
   color-scheme: dark;
   --bg: #05070d;
+  --gutter: 1.25rem;
+}
+@media (min-width: 640px) {
+  :root {
+    --gutter: 2rem;
+  }
 }
 
 html {
   position: relative; /* lets framer-motion measure scroll offsets correctly */
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent; /* buttons show their own pressed state */
+}
+
+a,
+button {
+  touch-action: manipulation; /* taps answer at once instead of waiting for a double tap */
 }
 
 body {
@@ -68,10 +80,13 @@ html {
 @layer components {
   .container-x {
     @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+    /* landscape phones: stay clear of the camera notch */
+    padding-left: max(var(--gutter), env(safe-area-inset-left));
+    padding-right: max(var(--gutter), env(safe-area-inset-right));
   }
   .section {
     /* clip decorative overflow (spinning rings, skill tags) so phones never get a wider page */
-    @apply relative overflow-x-clip py-28 md:py-36;
+    @apply relative overflow-x-clip py-[4.5rem] sm:py-28 md:py-36;
   }
   /* glowing hairline between sections */
   .section::before {
@@ -103,23 +118,22 @@ html {
     @apply relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-mint-300 px-6 py-3 font-medium text-ink-950 transition-[box-shadow,transform,background-color] duration-300 hover:bg-mint-200 hover:shadow-[0_10px_40px_-8px_rgba(134,239,211,0.65)] active:scale-[0.98];
   }
   .btn-ghost {
-    @apply inline-flex items-center gap-2 rounded-full border border-white/20 bg-ink-900/80 px-5 py-3 font-medium text-white transition duration-300 hover:border-white/40 hover:bg-ink-800;
+    @apply inline-flex items-center gap-2 rounded-full border border-white/20 bg-ink-900/80 px-5 py-3 font-medium text-white transition duration-300 hover:border-white/40 hover:bg-ink-800 active:scale-[0.98];
   }
   .icon-btn {
-    @apply grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-ink-900/70 text-white/90 transition hover:border-mint-300/60 hover:text-mint-200;
+    @apply grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-ink-900/70 text-white/90 transition hover:border-mint-300/60 hover:text-mint-200 active:scale-95;
   }
   .text-gradient {
     background-image: linear-gradient(100deg, #b5f7e5 0%, #86efd3 25%, #7aa2ff 60%, #b18cff 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    text-shadow: none; /* a dark shadow would paint over the clipped gradient and muddy it */
   }
   .bullets {
-    @apply grid gap-3 text-[16px] leading-relaxed text-white/85;
+    @apply grid gap-2.5 text-[15.5px] leading-relaxed text-white/85 sm:gap-3 sm:text-[16px];
   }
   .bullets li {
-    @apply relative pl-6;
+    @apply relative pl-5 sm:pl-6;
   }
   .bullets li::before {
     content: '';
@@ -156,19 +170,25 @@ html {
   -webkit-text-stroke: 1.5px rgba(134, 239, 211, 0.16);
 }
 
-/* readable copy over the particle field */
-.section p,
-.section li {
-  text-shadow: 0 1px 12px rgba(5, 7, 13, 0.85);
+/* the hero sinks back and dims as a finger scrolls it away, driven by the scroll itself */
+@supports (animation-timeline: scroll()) {
+  @media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+    .hero-out {
+      animation: hero-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 92svh;
+    }
+  }
 }
-/* cards already have a dark background: skip the blur, it is the slowest thing to paint while scrolling */
-.glass p,
-.glass li,
-.section li.glass,
-.tilt-card p {
-  text-shadow: none;
+@keyframes hero-out {
+  12% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 24svh, 0);
+  }
 }
-
 /* waiting for its entrance (lib/reveal.ts) */
 [data-rv] {
   opacity: 0;
@@ -193,8 +213,10 @@ html {
   transition: opacity 0.4s ease;
   background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 50%), rgba(134, 239, 211, 0.1), transparent 45%);
 }
-.tilt-card:hover .spotlight {
-  opacity: 1;
+@media (hover: hover) {
+  .tilt-card:hover .spotlight {
+    opacity: 1;
+  }
 }
 
 /* background atmosphere */
@@ -213,9 +235,19 @@ html {
   color: transparent;
   -webkit-text-stroke: 1px rgba(255, 255, 255, 0.45);
 }
-.marquee-mask {
-  mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
-  -webkit-mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+/* the band fades out at both ends: drawn on top, because masking something that moves is slow */
+.marquee-fade::before,
+.marquee-fade::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: 12%;
+  background: linear-gradient(90deg, #05070d, rgba(5, 7, 13, 0));
+}
+.marquee-fade::after {
+  inset: 0 0 0 auto;
+  transform: scaleX(-1);
 }
 
 /* project window: full screen on phones, a window from tablets up. On desktop its size only depends
@@ -240,7 +272,7 @@ html {
   }
 }
 .window-btn {
-  @apply grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-white/[0.05] text-white/85 transition-colors duration-200 hover:border-white/35 hover:bg-white/15 hover:text-white;
+  @apply grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-white/[0.05] sm:h-9 sm:w-9 text-white/85 transition-colors duration-200 hover:border-white/35 hover:bg-white/15 hover:text-white;
 }
 
 /* project galleries */
@@ -368,6 +400,11 @@ html {
   box-shadow: 0 0 6px currentColor;
   opacity: 0;
   animation: mote ease-in-out infinite;
+}
+@media (pointer: coarse) {
+  .mote:nth-child(even) {
+    display: none;
+  }
 }
 @keyframes mote {
   0% {

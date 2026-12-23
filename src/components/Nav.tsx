@@ -1,11 +1,14 @@
 import { AnimatePresence, m } from 'framer-motion';
 import { Download, Menu, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NAV, PROFILE } from '../data/profile';
-import { EASE } from '../lib/motion';
+import { bezier, EASE, prefersReducedMotion } from '../lib/motion';
+import { enter } from '../lib/reveal';
 import { lockScroll, scrollState, scrollToId } from '../lib/smoothScroll';
 import { addTick, ORDER } from '../lib/ticker';
 import { useIntroDone } from '../lib/useSceneState';
+
+const OUT = bezier(EASE.out);
 
 export default function Nav() {
   const [active, setActive] = useState('home');
@@ -63,6 +66,11 @@ export default function Nav() {
     };
   }, [open]);
 
+  const menu = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    if (open && menu.current && !prefersReducedMotion()) Array.from(menu.current.children).forEach((li, i) => enter(li, { y: 22, duration: 0.6, delay: 0.05 + i * 0.04 }));
+  }, [open]);
+
   const go = (id: string) => {
     setOpen(false);
     window.setTimeout(() => scrollToId(id), open ? 220 : 0);
@@ -70,11 +78,13 @@ export default function Nav() {
 
   return (
     <>
-      <m.header
-        className="fixed inset-x-0 top-0 z-50"
-        initial={{ y: -96, opacity: 0 }}
-        animate={{ y: !introDone || (hidden && !open) ? -96 : 0, opacity: introDone ? 1 : 0 }}
-        transition={entered ? { duration: 0.45, ease: EASE.out } : { duration: 1.1, ease: EASE.out, delay: 0.8 }}
+      <header
+        className="fixed inset-x-0 top-0 z-50 will-change-transform"
+        style={{
+          transform: introDone && (open || !hidden) ? 'none' : 'translateY(-96px)',
+          opacity: introDone ? 1 : 0,
+          transition: entered ? `transform 0.45s ${OUT}` : `transform 1.1s ${OUT} 0.8s, opacity 1.1s ${OUT} 0.8s`,
+        }}
       >
         <div className="container-x pt-4">
           <nav
@@ -83,7 +93,7 @@ export default function Nav() {
             }`}
             aria-label="Main"
           >
-            <button type="button" onClick={() => go('home')} className="group flex items-center gap-2.5" aria-label="Back to top">
+            <button type="button" onClick={() => go('home')} className="group -m-1 flex items-center gap-2.5 p-1" aria-label="Back to top">
               <span className="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-white/[0.04] font-display text-sm font-bold text-gradient transition group-hover:border-mint-300/50">
                 AT
               </span>
@@ -123,31 +133,32 @@ export default function Nav() {
             </div>
           </nav>
         </div>
-      </m.header>
+      </header>
 
       <AnimatePresence>
         {open && (
           <m.div
-            className="fixed inset-0 z-40 bg-ink-950/[0.97] lg:hidden"
-            initial={{ clipPath: 'circle(0% at 100% 0%)' }}
-            animate={{ clipPath: 'circle(150% at 100% 0%)' }}
-            exit={{ clipPath: 'circle(0% at 100% 0%)' }}
-            transition={{ duration: 0.6, ease: EASE.inOut }}
+            className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-ink-950/[0.97] lg:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+            data-lenis-prevent
           >
-            <ul className="container-x flex h-full flex-col justify-center gap-2">
+            <ul ref={menu} className="container-x flex min-h-full flex-col justify-center gap-1 pb-10 pt-24 sm:gap-2">
               {NAV.map((n, i) => (
-                <m.li key={n.id} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.05 }}>
-                  <button type="button" onClick={() => go(n.id)} className="flex items-baseline gap-4 py-2 text-left font-display text-4xl font-semibold text-white/90">
+                <li key={n.id}>
+                  <button type="button" onClick={() => go(n.id)} className="flex w-full items-baseline gap-4 py-2 text-left font-display text-4xl font-semibold text-white/90 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-2xl">
                     <span className="font-mono text-xs text-mint-300">0{i + 1}</span>
                     {n.label}
                   </button>
-                </m.li>
+                </li>
               ))}
-              <m.li initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-6">
+              <li className="mt-6">
                 <a href={PROFILE.cv} download className="btn-primary">
                   <Download size={16} /> Download CV
                 </a>
-              </m.li>
+              </li>
             </ul>
           </m.div>
         )}

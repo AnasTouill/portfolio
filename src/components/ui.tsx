@@ -2,7 +2,7 @@ import { m, useReducedMotion, useSpring } from 'framer-motion';
 import { Children, cloneElement, Fragment, isValidElement, useEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { viewport } from '../lib/layout';
 import { bezier, DUR, EASE, prefersReducedMotion, STAGGER } from '../lib/motion';
-import { enter, grow, POP, useReveal, type From } from '../lib/reveal';
+import { enter, grow, POP, quick, useReveal, type From } from '../lib/reveal';
 import { scrollState } from '../lib/smoothScroll';
 import { addTick, ORDER } from '../lib/ticker';
 import { useScrollTick } from '../lib/useScrollTick';
@@ -11,8 +11,8 @@ import { useScrollTick } from '../lib/useScrollTick';
  * Fade in when scrolled into view: rises by `y`, slides by `x`, and with `tilt` (degrees) tips up
  * from its bottom edge in 3D.
  */
-export function Reveal({ children, delay = 0, y = 26, x = 0, tilt = 0, className }: { children: ReactNode; delay?: number; y?: number; x?: number; tilt?: number; className?: string }) {
-  const ref = useReveal<HTMLDivElement>((el) => enter(el, { x, y, tilt, delay, duration: tilt ? DUR.slow : DUR.base }));
+export function Reveal({ children, delay = 0, y = 26, x = 0, tilt = 0, duration = tilt ? DUR.slow : DUR.base, className }: { children: ReactNode; delay?: number; y?: number; x?: number; tilt?: number; duration?: number; className?: string }) {
+  const ref = useReveal<HTMLDivElement>((el) => enter(el, { x, y, tilt, delay: quick(delay), duration: Math.max(0.55, quick(duration)) }));
   return (
     <div ref={ref} className={className} style={tilt ? { transformOrigin: '50% 100%' } : undefined}>
       {children}
@@ -24,12 +24,13 @@ export function Reveal({ children, delay = 0, y = 26, x = 0, tilt = 0, className
  * Curtain reveal for media: the frame wipes open upward while the content settles from a slight
  * zoom. Two layers sliding in opposite directions draw the curtain (no clip-path, so nothing is
  * repainted), and the clip goes once it is open, so shadows and glows outside the frame come back.
+ * `fast` opens at once and glides to a stop, for pictures people are waiting to see.
  */
-export function MaskReveal({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
+export function MaskReveal({ children, fast = false }: { children: ReactNode; fast?: boolean }) {
   const ref = useReveal<HTMLDivElement>((root) => {
     const frame = root.firstElementChild as HTMLElement;
     const inner = frame.firstElementChild as HTMLElement;
-    const opts: KeyframeAnimationOptions = { duration: 1150, delay: delay * 1000, easing: bezier(EASE.inOut), fill: 'both' };
+    const opts: KeyframeAnimationOptions = { duration: fast ? 600 : 1150, easing: bezier(fast ? EASE.out : EASE.inOut), fill: 'both' };
     frame.style.overflow = 'hidden';
     const a = frame.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0%)' }], opts);
     const b = inner.animate([{ transform: 'translateY(-100%) scale(1.08)' }, { transform: 'translateY(0%) scale(1)' }], opts);
@@ -58,7 +59,7 @@ const KINDS: Record<StaggerKind, From> = {
 /** Children marked with StaggerItem enter one after another the first time the group is seen. */
 export function Stagger({ as: Tag = 'div', children, className, stagger = STAGGER.item, delay = 0 }: { as?: 'div' | 'ul' | 'ol'; children: ReactNode; className?: string; stagger?: number; delay?: number }) {
   const ref = useReveal<HTMLElement>((el) =>
-    el.querySelectorAll<HTMLElement>('[data-kind]').forEach((item, i) => enter(item, { ...KINDS[item.dataset.kind as StaggerKind], delay: delay + i * stagger })),
+    el.querySelectorAll<HTMLElement>('[data-kind]').forEach((item, i) => enter(item, { ...KINDS[item.dataset.kind as StaggerKind], delay: quick(delay + i * stagger) })),
   );
   return (
     <Tag ref={ref as never} className={className}>
@@ -180,7 +181,7 @@ export function SplitReveal({ children, delay = 0, className, tilt = false }: { 
   const ref = useReveal<HTMLSpanElement>((el) =>
     el.querySelectorAll('[data-word]').forEach((w, i) =>
       // `tilt` is for display headlines: each word also swings up from lying back in 3D
-      enter(w, { ...(tilt ? { y: '115%', tilt: -80, perspective: 700 } : { y: '110%', rotate: 3 }), duration: DUR.slow, delay: delay + i * STAGGER.word }),
+      enter(w, { ...(tilt ? { y: '115%', tilt: -80, perspective: 700 } : { y: '110%', rotate: 3 }), duration: DUR.slow, delay: quick(delay + i * STAGGER.word) }),
     ),
   );
   return (
@@ -248,25 +249,25 @@ export function SectionHeading({ index, label, title, intro }: { index: string; 
     enter(text, { y: 10, delay: 0.16 });
   });
   return (
-    <div className="relative mb-12 md:mb-16">
+    <div className="relative mb-9 md:mb-16">
       {/* big outlined section number, drifting slower than the page */}
       <span ref={num} className="section-number pointer-events-none absolute -top-10 right-0 hidden select-none font-display text-[11rem] font-bold leading-none md:block" aria-hidden>
         {index}
       </span>
       <div className="relative max-w-3xl">
-        <div ref={bar} className="flex items-center gap-3 font-mono text-[13px] font-medium uppercase tracking-[0.26em] text-mint-300">
+        <div ref={bar} className="flex items-center gap-3 font-mono text-[12.5px] font-medium uppercase tracking-[0.2em] text-mint-300 sm:text-[13px] sm:tracking-[0.26em]">
           <span>{index}</span>
           <span className="h-px w-10 origin-left bg-mint-300/60" />
           <span className="text-white/90">
             <Scramble text={label} delay={0.15} />
           </span>
         </div>
-        <h2 className="mt-5 font-display text-[2.6rem] font-semibold leading-[1.04] tracking-tight text-white [text-shadow:0_4px_30px_rgba(5,7,13,0.9)] md:text-6xl">
+        <h2 className="mt-4 text-balance font-display text-[clamp(2rem,10vw,2.6rem)] font-semibold leading-[1.06] tracking-tight text-white sm:mt-5 md:text-6xl">
           <SplitReveal delay={0.12}>{title}</SplitReveal>
         </h2>
         {intro && (
           <Reveal delay={0.35}>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-white/85 md:text-xl">{intro}</p>
+            <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-white/85 sm:mt-5 sm:text-lg md:text-xl">{intro}</p>
           </Reveal>
         )}
       </div>

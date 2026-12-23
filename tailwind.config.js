@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: { relative: true, files: ['./index.html', './src/**/*.{ts,tsx}'] },
+  // no hover styles on touch screens, where they would stick after a tap
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {

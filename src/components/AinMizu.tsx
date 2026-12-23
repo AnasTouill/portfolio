@@ -1,7 +1,7 @@
 import { Award, BrainCircuit, Cpu, Droplets, Route, Satellite, Sun, Tags, Trophy } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { AIN_MIZU } from '../data/profile';
-import { srcSet } from '../lib/images';
+import { preload, srcSet } from '../lib/images';
 import { viewport } from '../lib/layout';
 import { scrollState } from '../lib/smoothScroll';
 import { useWarmUp } from '../lib/useWarmUp';
@@ -9,6 +9,7 @@ import { useScrollTick } from '../lib/useScrollTick';
 import { Lightbox } from './Effects';
 import { Chip, MaskReveal, Reveal, Scramble, SectionHeading, Stagger, StaggerItem } from './ui';
 
+const CERT = 'img/cert-kizuna.jpg';
 const PhysarumSim = lazy(() => import('./PhysarumSim'));
 
 const ICONS = { see: Satellite, predict: BrainCircuit, classify: Tags, route: Route, power: Sun, act: Cpu } as const;
@@ -22,26 +23,26 @@ function Pipeline() {
         <div className="h-full w-full bg-white/10" />
         <div className="flow-line absolute inset-0" />
       </div>
-      <Stagger as="ol" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+      <Stagger as="ol" className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-6">
         {AIN_MIZU.steps.map((s, i) => {
           const Icon = ICONS[s.key as keyof typeof ICONS];
           return (
             <StaggerItem
               as="li"
               key={s.key}
-              className="glass group relative h-full rounded-2xl p-5 transition-colors duration-300 hover:border-white/20"
+              className="glass group relative grid h-full grid-cols-[auto_minmax(0,1fr)] content-start gap-x-4 rounded-2xl p-4 transition-colors duration-300 hover:border-white/20 sm:block sm:p-5"
             >
                 <div
-                  className="relative z-10 grid h-11 w-11 place-items-center rounded-xl border bg-ink-900"
+                  className="relative z-10 row-span-2 grid h-11 w-11 place-items-center rounded-xl border bg-ink-900"
                   style={{ borderColor: `${STEP_COLORS[i]}55`, color: STEP_COLORS[i], boxShadow: `0 0 24px -6px ${STEP_COLORS[i]}88` }}
                 >
                   <Icon size={20} />
                 </div>
-                <div className="mt-4 flex items-baseline gap-2">
-                  <span className="font-mono text-[11px] text-white/60">0{i + 1}</span>
+                <div className="flex items-baseline gap-2 sm:mt-4">
+                  <span className="font-mono text-xs text-white/60">0{i + 1}</span>
                   <h4 className="font-display text-lg font-semibold text-white">{s.title}</h4>
                 </div>
-                <p className="mt-1.5 text-sm leading-relaxed text-white/75">{s.text}</p>
+                <p className="mt-1 text-[14.5px] leading-relaxed text-white/78 sm:mt-1.5 sm:text-sm">{s.text}</p>
             </StaggerItem>
           );
         })}
@@ -88,12 +89,12 @@ function Cover({ onCert }: { onCert: () => void }) {
                 </span>
                 <span className="chip !bg-black/60 !text-white/90">{AIN_MIZU.event}</span>
               </div>
-              <h3 className="mt-4 font-display text-4xl font-bold tracking-tight text-white [text-shadow:0_4px_24px_rgba(0,0,0,0.8)] sm:text-6xl">{AIN_MIZU.name}</h3>
+              <h3 className="mt-4 font-display text-4xl font-bold tracking-tight text-white sm:text-6xl">{AIN_MIZU.name}</h3>
               <p className="mt-2 flex items-center gap-2 text-sm text-white/85 sm:text-base">
                 <Droplets size={16} className="text-mint-300" /> {AIN_MIZU.meta}
               </p>
             </div>
-            <button type="button" onClick={onCert} className="btn-ghost pointer-events-auto w-fit !bg-black/55 !text-white">
+            <button type="button" onClick={onCert} onPointerEnter={() => preload(CERT)} className="btn-ghost pointer-events-auto w-fit whitespace-nowrap !bg-black/55 !text-white max-[359px]:!px-4 max-[359px]:text-[14.5px]">
               <Award size={16} /> View finalist certificate
             </button>
           </div>
@@ -107,7 +108,7 @@ function Cover({ onCert }: { onCert: () => void }) {
 const simPlaceholder = (
   <div className="overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#04070d]" aria-hidden>
     <div className="aspect-[360/264] w-full" />
-    <div className="h-[115px] border-t border-white/10 sm:h-[61px]" />
+    <div className="h-[107px] border-t border-white/10 sm:h-[61px]" />
   </div>
 );
 
@@ -128,13 +129,13 @@ export default function AinMizu() {
           }
         />
 
-        <Cover onCert={() => setCert('img/cert-kizuna.jpg')} />
+        <Cover onCert={() => setCert(CERT)} />
 
-        <div className="mt-16 grid gap-10 lg:grid-cols-[1fr_1.25fr] lg:gap-14">
+        <div className="mt-10 grid gap-10 sm:mt-16 lg:grid-cols-[1fr_1.25fr] lg:gap-14">
           <div>
             <Stagger className="grid grid-cols-2 gap-3" stagger={0.12}>
               {AIN_MIZU.meaning.map((m) => (
-                <StaggerItem kind="pop" key={m.word} className="glass rounded-2xl p-5">
+                <StaggerItem kind="pop" key={m.word} className="glass rounded-2xl p-4 sm:p-5">
                   <div className="font-display text-4xl font-semibold text-white" lang={m.word === 'Ain' ? 'ar' : 'ja'}>
                     {m.script}
                   </div>
@@ -145,7 +146,7 @@ export default function AinMizu() {
             </Stagger>
 
             <Reveal delay={0.1}>
-              <p className="mt-8 text-lg leading-relaxed text-white/82">{AIN_MIZU.pitch}</p>
+              <p className="mt-7 text-[16.5px] leading-relaxed text-white/85 sm:mt-8 sm:text-lg">{AIN_MIZU.pitch}</p>
             </Reveal>
 
             <Reveal delay={0.15}>
@@ -173,22 +174,22 @@ export default function AinMizu() {
           </Reveal>
         </div>
 
-        <div className="mt-20">
+        <div className="mt-14 sm:mt-20">
           <Reveal>
-            <h3 className="mb-6 font-mono text-xs uppercase tracking-[0.25em] text-white/70">
+            <h3 className="mb-5 font-mono text-xs uppercase leading-relaxed tracking-[0.12em] text-white/70 sm:mb-6 sm:tracking-[0.25em]">
               <Scramble text="How it works · from satellite to valve" />
             </h3>
           </Reveal>
           <Pipeline />
         </div>
 
-        <div className="mt-14 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 grid grid-cols-2 gap-3 sm:mt-14 lg:grid-cols-4">
           {AIN_MIZU.metrics.map((m, i) => (
             <Reveal key={m.label} delay={i * 0.06}>
-              <div className="glass h-full rounded-2xl p-6 transition-transform duration-300 ease-out hover:-translate-y-1">
-                <div className="font-display text-4xl font-semibold tracking-tight text-gradient">{m.value}</div>
+              <div className="glass h-full rounded-2xl p-4 transition-transform sm:p-6 duration-300 ease-out hover:-translate-y-1">
+                <div className="whitespace-nowrap font-display text-[clamp(1.5rem,7.4vw,2.25rem)] font-semibold tracking-tight text-gradient sm:text-4xl">{m.value}</div>
                 <p className="mt-2 text-sm text-white/80">{m.label}</p>
-                {m.note && <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.2em] text-white/55">{m.note}</p>}
+                {m.note && <p className="mt-2 font-mono text-[11.5px] uppercase tracking-[0.14em] text-white/60">{m.note}</p>}
               </div>
             </Reveal>
           ))}

@@ -1,21 +1,25 @@
-import { AnimatePresence, m, useInView } from 'framer-motion';
+import { useInView } from 'framer-motion';
 import { ArrowRight, Download, Github, Mail, Trophy } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PROFILE } from '../data/profile';
 import { viewport } from '../lib/layout';
-import { DUR, EASE, prefersReducedMotion, STAGGER } from '../lib/motion';
+import { bezier, DUR, EASE, isTouch, prefersReducedMotion, STAGGER } from '../lib/motion';
 import { enter, useEnterOn } from '../lib/reveal';
 import { scrollState } from '../lib/smoothScroll';
 import { addTick, ORDER } from '../lib/ticker';
 import { useIntroDone } from '../lib/useSceneState';
 import { LinkedinIcon, Magnetic } from './ui';
 
-/** As the hero scrolls away its content lags behind the page and dims, so the next section takes over. */
+/**
+ * As the hero scrolls away its content lags behind the page and dims, so the next section takes over.
+ * On touch screens the finger moves the page without waiting for scripts, and anything a script moves
+ * against it trembles: there the browser ties the effect to the scroll itself (.hero-out in index.css).
+ */
 function useScrollOut<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || prefersReducedMotion()) return;
+    if (!el || prefersReducedMotion() || isTouch()) return;
     let last = -1;
     const off = addTick(() => {
       const p = Math.min(1, Math.max(0, scrollState.y / (viewport.h * 0.95)));
@@ -75,23 +79,26 @@ function RotatingWord({ words }: { words: string[] }) {
   const seen = useInView(ref);
   useEffect(() => {
     if (!seen) return; // no point swapping words nobody sees while the rest of the page scrolls
-    const id = window.setInterval(() => setI((v) => (v + 1) % words.length), 2400);
+    const id = window.setInterval(() => setI((v) => v + 1), 2400);
     return () => window.clearInterval(id);
-  }, [seen, words.length]);
+  }, [seen]);
+  // the old word leaves upward as the new one arrives from below
+  useLayoutEffect(() => {
+    if (!i || !ref.current || prefersReducedMotion()) return;
+    const [old, word] = ref.current.children;
+    const o = { duration: 700, easing: bezier(EASE.out) };
+    old.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-70%)', opacity: 0 }], o);
+    word.animate([{ transform: 'translateY(70%)', opacity: 0 }, { transform: 'none', opacity: 1 }], o);
+  }, [i]);
+  const at = (k: number) => words[(k + words.length) % words.length];
   return (
     <span ref={ref} className="relative inline-grid align-bottom">
-      <AnimatePresence mode="popLayout" initial={false}>
-        <m.span
-          key={words[i]}
-          className="text-gradient col-start-1 row-start-1 whitespace-nowrap"
-          initial={{ y: '70%', opacity: 0 }}
-          animate={{ y: '0%', opacity: 1 }}
-          exit={{ y: '-70%', opacity: 0 }}
-          transition={{ duration: 0.7, ease: EASE.out }}
-        >
-          {words[i]}
-        </m.span>
-      </AnimatePresence>
+      <span key={i - 1} className="text-gradient col-start-1 row-start-1 w-0 whitespace-nowrap opacity-0" aria-hidden>
+        {at(i - 1)}
+      </span>
+      <span key={i} className="text-gradient col-start-1 row-start-1 whitespace-nowrap">
+        {at(i)}
+      </span>
     </span>
   );
 }
@@ -107,8 +114,8 @@ function NotebookCell({ start, delay }: { start: boolean; delay: number }) {
   const full = lines.map((l) => l.t).join('\n');
   const [n, setN] = useState(0);
   useEffect(() => {
-    if (!start) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!start || !window.matchMedia('(min-width: 1280px)').matches) return; // hidden on smaller screens
+    if (prefersReducedMotion()) {
       setN(full.length);
       return;
     }
@@ -159,11 +166,11 @@ export default function Hero() {
   const content = useScrollOut<HTMLDivElement>();
 
   return (
-    <section id="home" data-formation="0" className="relative flex min-h-[100svh] items-center pb-24 pt-28">
-      <div ref={content} className="container-x w-full will-change-[transform,opacity]">
+    <section id="home" data-formation="0" className="relative flex min-h-[100svh] items-end pb-10 pt-24 sm:items-center sm:pb-24 sm:pt-28">
+      <div ref={content} className="hero-out container-x w-full will-change-[transform,opacity]">
         <div className="max-w-3xl">
-          <Rise start={start} delay={0.3} className="mb-7 w-fit">
-            <div className="chip chip-mint">
+          <Rise start={start} delay={0.3} className="mb-5 w-fit sm:mb-7">
+            <div className="chip chip-mint !bg-[#0c1a20]/90">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
@@ -178,27 +185,30 @@ export default function Hero() {
           </h1>
 
           <Rise start={start} delay={0.8}>
-            <p className="mt-8 font-display text-2xl text-white/85 md:text-[2rem]">
+            <p className="mt-5 font-display text-[1.4rem] text-white/85 sm:mt-8 sm:text-2xl md:text-[2rem]">
               I build <RotatingWord words={PROFILE.builds} />
             </p>
           </Rise>
 
           <Rise start={start} delay={0.9}>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/82 [text-shadow:0_2px_14px_rgba(5,7,13,0.95)]">{PROFILE.intro}</p>
+            <p className="mt-3 max-w-xl text-[16.5px] leading-relaxed text-white/85 sm:mt-5 sm:text-lg">{PROFILE.intro}</p>
           </Rise>
 
-          <Rise start={start} delay={1} className="mt-10 flex flex-wrap items-center gap-3">
-            <Magnetic>
-              <a href="#ain-mizu" className="btn-primary">
-                Explore my work <ArrowRight size={17} />
+          <Rise start={start} delay={1} className="mt-7 grid grid-cols-[1.15fr_1fr] items-center gap-2.5 sm:mt-10 sm:flex sm:flex-wrap">
+            <Magnetic className="w-full sm:w-auto">
+              <a href="#ain-mizu" className="btn-primary w-full justify-center whitespace-nowrap !px-2 text-[15px] sm:w-auto sm:!px-6 sm:text-base">
+                <span>
+                  Explore<span className="max-[359px]:hidden"> my work</span>
+                </span>
+                <ArrowRight size={17} />
               </a>
             </Magnetic>
-            <Magnetic>
-              <a href={PROFILE.cv} download className="btn-ghost">
+            <Magnetic className="w-full sm:w-auto">
+              <a href={PROFILE.cv} download className="btn-ghost w-full justify-center whitespace-nowrap !px-2 text-[15px] sm:w-auto sm:!px-5 sm:text-base">
                 <Download size={16} /> Download CV
               </a>
             </Magnetic>
-            <div className="ml-1 flex items-center gap-2">
+            <div className="col-span-2 flex items-center gap-2 sm:ml-1">
               <a href={`mailto:${PROFILE.email}`} className="icon-btn" aria-label="Email">
                 <Mail size={18} />
               </a>
@@ -208,13 +218,10 @@ export default function Hero() {
               <a href={PROFILE.github} target="_blank" rel="noreferrer" className="icon-btn" aria-label="GitHub">
                 <Github size={18} />
               </a>
+              <a href="#ain-mizu" className="chip ml-auto h-11 !gap-1.5 !px-3.5 !text-[13px] sm:hidden">
+                <Trophy size={14} className="text-ember-400" /> <span className="max-[359px]:hidden">KIZUNA</span> finalist
+              </a>
             </div>
-          </Rise>
-
-          <Rise start={start} delay={1.1} className="mt-8 sm:hidden">
-            <a href="#ain-mizu" className="chip w-fit !text-sm">
-              <Trophy size={14} className="text-ember-400" /> KIZUNA 2026 finalist · top 10 of 115
-            </a>
           </Rise>
         </div>
       </div>

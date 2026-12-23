@@ -149,9 +149,9 @@ export default function ProjectGallery({ slides, accent, badge, step }: { slides
               custom={dir}
               className="absolute inset-0"
               variants={{
-                enter: (d: number) => ({ x: `${d * 6}%`, opacity: 0 }),
-                center: { x: '0%', opacity: 1 },
-                exit: (d: number) => ({ x: `${d * -6}%`, opacity: 0 }),
+                enter: (d: number) => ({ transform: `translateX(${d * 6}%)`, opacity: 0 }),
+                center: { transform: 'translateX(0%)', opacity: 1 },
+                exit: (d: number) => ({ transform: `translateX(${d * -6}%)`, opacity: 0 }),
               }}
               initial="enter"
               animate="center"
@@ -208,7 +208,7 @@ export default function ProjectGallery({ slides, accent, badge, step }: { slides
               type="button"
               data-fade=""
               onClick={openViewer}
-              className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/25 bg-black/70 text-white transition hover:bg-black"
+              className="absolute right-3 top-3 z-10 grid h-11 w-11 sm:h-9 sm:w-9 place-items-center rounded-full border border-white/25 bg-black/70 text-white transition hover:bg-black"
               aria-label="View full screen"
             >
               <Maximize2 size={15} />
@@ -222,7 +222,7 @@ export default function ProjectGallery({ slides, accent, badge, step }: { slides
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.3 }}
-                className={`hidden items-center gap-2 text-[15px] font-semibold sm:flex ${s.kind === 'image' && s.bg === 'white' ? 'w-fit rounded-full bg-ink-950/85 px-3 py-1 text-white' : 'text-white ![text-shadow:0_2px_8px_rgba(0,0,0,0.9)]'}`}
+                className={`hidden items-center gap-2 text-[15px] font-semibold sm:flex ${s.kind === 'image' && s.bg === 'white' ? 'w-fit rounded-full bg-ink-950/85 px-3 py-1 text-white' : 'text-white'}`}
               >
                 {s.kind === 'node' && <MousePointerClick size={15} style={{ color: accent }} />}
                 {s.caption}
@@ -231,10 +231,10 @@ export default function ProjectGallery({ slides, accent, badge, step }: { slides
           </div>
           {many && (
             <div data-fade="" className="absolute bottom-3 right-3 z-10 flex gap-1.5">
-              <button type="button" onClick={() => go(i - 1)} aria-label="Previous" className="grid h-9 w-9 place-items-center rounded-full border border-white/25 bg-black/70 text-white transition hover:bg-black">
+              <button type="button" onClick={() => go(i - 1)} aria-label="Previous" className="grid h-11 w-11 sm:h-9 sm:w-9 place-items-center rounded-full border border-white/25 bg-black/70 text-white transition hover:bg-black">
                 <ChevronLeft size={17} />
               </button>
-              <button type="button" onClick={() => go(i + 1)} aria-label="Next" className="grid h-9 w-9 place-items-center rounded-full border border-white/25 bg-black/70 text-white transition hover:bg-black">
+              <button type="button" onClick={() => go(i + 1)} aria-label="Next" className="grid h-11 w-11 sm:h-9 sm:w-9 place-items-center rounded-full border border-white/25 bg-black/70 text-white transition hover:bg-black">
                 <ChevronRight size={17} />
               </button>
             </div>

@@ -56,11 +56,11 @@ const DESKTOP: Layout[] = [
   { x: 0.1, y: 0, s: 1.1, o: 0.55 },
 ];
 const MOBILE: Layout[] = [
-  { x: 0.15, y: 1.55, s: 0.5, o: 0.6 },
-  { x: 0, y: 0.6, s: 0.42, o: 0.35 },
-  { x: 0, y: 0.2, s: 0.36, o: 0.3 },
-  { x: 0, y: 0, s: 0.34, o: 0.25 },
-  { x: 0, y: 0, s: 0.45, o: 0.32 },
+  { x: 0.3, y: 1.45, s: 0.46, o: 0.62 },
+  { x: 0, y: 0.6, s: 0.42, o: 0.24 },
+  { x: 0, y: 0.2, s: 0.36, o: 0.22 },
+  { x: 0, y: 0, s: 0.34, o: 0.2 },
+  { x: 0, y: 0, s: 0.45, o: 0.24 },
 ];
 let cache: { halfW: number; aspect: number; layouts: Layout[] } | null = null;
 
@@ -68,7 +68,9 @@ export function layoutsFor(mobile: boolean, halfW: number, aspect: number): Layo
   if (mobile) return MOBILE;
   if (cache && cache.halfW === halfW && cache.aspect === aspect) return cache.layouts;
   const fit = Math.min(1, Math.max(0.68, aspect / 1.9));
-  const layouts = DESKTOP.map((l, i) => ({ ...l, x: l.x * halfW, s: i === 0 || i === 1 ? l.s * fit : l.s }));
+  let layouts = DESKTOP.map((l, i) => ({ ...l, x: l.x * halfW, s: i === 0 || i === 1 ? l.s * fit : l.s }));
+  // upright tablets: text spans the full width, so the sphere moves above it and the rest is dimmer
+  if (aspect < 1) layouts = layouts.map((l, i) => (i === 0 ? { ...l, y: 1.25, s: l.s * 0.74 } : { ...l, o: l.o * 0.6 }));
   cache = { halfW, aspect, layouts };
   return layouts;
 }

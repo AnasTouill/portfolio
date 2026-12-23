@@ -183,7 +183,7 @@ function Info({ p }: { p: Project }) {
             aria-controls={`${id}-p`}
             tabIndex={k === tab ? 0 : -1}
             onClick={() => setTab(k)}
-            className={`flex-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13.5px] font-semibold transition-colors duration-300 ${k === tab ? 'bg-white/[0.12] text-white' : 'text-white/65 hover:text-white'}`}
+            className={`flex-1 whitespace-nowrap rounded-full px-3 py-2.5 text-[13.5px] font-semibold sm:py-1.5 transition-colors duration-300 ${k === tab ? 'bg-white/[0.12] text-white' : 'text-white/65 hover:text-white'}`}
           >
             {t.label}
           </button>

@@ -22,7 +22,7 @@ function Node({ children }: { children: ReactNode }) {
     );
   });
   return (
-    <span ref={ref} className="absolute left-0 top-1 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-ink-900 text-mint-300">
+    <span ref={ref} className="absolute left-0 top-3.5 grid h-8 w-8 place-items-center sm:top-1 sm:h-10 sm:w-10 rounded-full border border-white/15 bg-ink-900 text-mint-300">
       {children}
       <span className="pointer-events-none absolute inset-0 rounded-full border border-mint-300/70 opacity-0" aria-hidden />
     </span>
@@ -49,19 +49,19 @@ export default function Experience() {
         <SectionHeading index="04" label="Experience & education" title={<>Shipping in a small team, <span className="text-gradient">learning fast.</span></>} />
 
         <div ref={ref} className="relative max-w-4xl">
-          <div className="absolute bottom-3 left-[19px] top-3 w-px bg-white/10" aria-hidden>
-            <div ref={line} className="h-full w-full origin-top bg-gradient-to-b from-mint-300 via-azure-400 to-lilac-400 motion-safe:scale-y-0" />
+          <div className="absolute bottom-3 left-[15px] top-3 w-px bg-white/10 sm:left-[19px]" aria-hidden>
+            <div ref={line} className="h-full w-full origin-top will-change-transform bg-gradient-to-b from-mint-300 via-azure-400 to-lilac-400 motion-safe:scale-y-0" />
           </div>
-          <ol className="grid gap-8">
+          <ol className="grid gap-5 sm:gap-8">
             {EXPERIENCE.map((e, i) => {
               const Icon = e.kind === 'edu' ? GraduationCap : Briefcase;
               return (
-                <li key={e.role} className="relative pl-16">
+                <li key={e.role} className="relative pl-11 sm:pl-16">
                   <Node>
                     <Icon size={17} />
                   </Node>
                   <Reveal delay={0.08 + i * 0.05} x={40} y={10}>
-                    <div className="glass rounded-2xl p-6 md:p-7">
+                    <div className="glass rounded-2xl p-4 sm:p-6 md:p-7">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <h3 className="font-display text-xl font-semibold text-white md:text-2xl">{e.role}</h3>

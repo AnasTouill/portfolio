@@ -50,13 +50,16 @@ export default function Marquee() {
       el.style.transform = `translate3d(${x.toFixed(2)}px,0,0) skewX(${skew.toFixed(2)}deg)`;
     };
 
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting && !off) off = addTick(tick, ORDER.dom);
-      else if (!e.isIntersecting && off) {
-        off();
-        off = null;
-      }
-    });
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting && !off) off = addTick(tick, ORDER.dom);
+        else if (!e.isIntersecting && off) {
+          off();
+          off = null;
+        }
+      },
+      { rootMargin: '-1px' }, // it rests right under the first screen: touching the edge isn't being seen
+    );
     io.observe(box);
     const enter = () => {
       hover = true;
@@ -76,8 +79,8 @@ export default function Marquee() {
 
   return (
     <div ref={host} className="relative z-10 border-y border-white/[0.07] bg-ink-950/60 py-5" aria-hidden>
-      <div className="marquee-mask overflow-hidden">
-        <div ref={track} className="flex w-max gap-10">
+      <div className="marquee-fade relative overflow-hidden">
+        <div ref={track} className="flex w-max gap-10 will-change-transform">
           {row.map((w, i) => (
             <span key={i} className="flex items-center gap-10 whitespace-nowrap font-display text-2xl font-medium md:text-3xl">
               {/* alternate solid and outlined words */}

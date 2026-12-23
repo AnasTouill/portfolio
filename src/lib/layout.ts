@@ -1,3 +1,5 @@
+import { isTouch } from './motion';
+
 /**
  * Cached page geometry. Reading `window.innerHeight`, `scrollHeight` or an element's rect right
  * after another effect has written a style forces the browser to redo style and layout on the spot,
@@ -12,9 +14,14 @@ let started = false;
 function start() {
   if (started || typeof window === 'undefined') return;
   started = true;
+  const touch = isTouch();
   const size = () => {
-    viewport.w = Math.max(1, window.innerWidth);
-    viewport.h = Math.max(1, window.innerHeight);
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    // a phone's address bar sliding in or out moves nothing on the page: don't measure it all again mid-scroll
+    if (touch && w === viewport.w && Math.abs(h - viewport.h) < viewport.h * 0.25) return;
+    viewport.w = w;
+    viewport.h = h;
     version++;
   };
   size();

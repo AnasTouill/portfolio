@@ -5,7 +5,7 @@ import AinMizu from './components/AinMizu';
 import Awards from './components/Awards';
 import { Contact, Footer } from './components/Contact';
 import CosmosCanvas from './components/CosmosCanvas';
-import { CursorGlow, Hud, SceneBoundary, ScrollProgress } from './components/Effects';
+import { CursorGlow, Hud, Primer, SceneBoundary, ScrollProgress } from './components/Effects';
 import Experience from './components/Experience';
 import Hero from './components/Hero';
 import Marquee from './components/Marquee';
@@ -68,10 +68,11 @@ export default function App() {
         <SceneBoundary>
           <CosmosCanvas reduced={reduced} />
         </SceneBoundary>
-        <div className="grain pointer-events-none fixed inset-0 z-[2]" aria-hidden />
+        <div className="grain pointer-events-none fixed inset-0 z-[2] hidden md:block" aria-hidden />
         <CursorGlow />
         <ScrollProgress />
         <Preloader />
+        <Primer />
 
         <Nav />
         <main id="main" className="relative z-10">

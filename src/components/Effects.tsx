@@ -1,8 +1,8 @@
 import { m } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { Component, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { FORMATION_NAMES, emit, sceneState } from '../lib/sceneState';
+import { FORMATION_NAMES, emit, sceneState, stageAtLeast, subscribe } from '../lib/sceneState';
 import { thumb } from '../lib/images';
 import { useModalLayer } from '../lib/modal';
 import { scrollState } from '../lib/smoothScroll';
@@ -26,7 +26,7 @@ export function ScrollProgress() {
     <div
       ref={ref}
       aria-hidden
-      className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-gradient-to-r from-mint-300 via-azure-400 to-lilac-400 shadow-[0_0_12px_rgba(134,239,211,0.6)]"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] origin-left will-change-transform bg-gradient-to-r from-mint-300 via-azure-400 to-lilac-400 shadow-[0_0_12px_rgba(134,239,211,0.6)]"
       style={{ transform: 'scaleX(0)' }}
     />
   );
@@ -238,4 +238,45 @@ export class SceneBoundary extends Component<{ children: ReactNode }, { failed: 
   render() {
     return this.state.failed ? null : this.props.children;
   }
+}
+
+/** a flat dark photo, 142 bytes */
+const BLANK_PHOTO =
+  'data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAACwCQCdASqgAKAAP3G42GU0ryunIGgCkC4JaQDW3zwS+QEPZSKMu9wzKiIb6iGZURJi5URDM16zMiIhvTWIiGZthCGZkRJtEQzMiUx7MyoiTFyoiGZkAAD+7YomVop9MqfCYENllBNlOHXoRhSVmJCjqXxWoFnbxAAAAA==';
+
+/**
+ * Browsers prepare each kind of drawing the first time it appears, which used to freeze the first
+ * scroll for up to 0.3 s at a time. These few shapes, in the colour of the page, have the icons and
+ * the rounded photos prepared behind the loading screen instead.
+ */
+export function Primer() {
+  const [on, setOn] = useState(true);
+  useEffect(() => subscribe(() => stageAtLeast('done') && setOn(false)), []);
+  if (!on) return null;
+  const icons = (
+    <>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M4 7c5-6 9 8 16 2M5 12h14M12 5v14" />
+      </svg>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M3 9c4-9 8 9 18 0v9c-6 5-9-8-18 2z" />
+      </svg>
+    </>
+  );
+  const photo = <img src={BLANK_PHOTO} alt="" className="block h-full w-full object-cover" />;
+  const round = 'overflow-hidden rounded-[14px]';
+  const moved = 'translate(0.3px, 0.4px) scale(0.93)';
+  return (
+    <div className="pointer-events-none fixed left-0 top-0 -z-10 grid w-[280px] grid-cols-4 gap-2.5 overflow-hidden text-[#05070d] [&>*]:h-10" aria-hidden>
+      <div className="flex">{icons}</div>
+      <div className={`flex border border-current ${round}`}>{icons}</div>
+      <div>{photo}</div>
+      <div className={round}>{photo}</div>
+      <div style={{ transform: moved }}>{photo}</div>
+      <div className={round} style={{ transform: moved }}>
+        {photo}
+      </div>
+    </div>
+  );
 }

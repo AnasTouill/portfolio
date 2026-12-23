@@ -25,4 +25,7 @@ export const STAGGER = {
   item: 0.08,
 };
 
+/** phones and tablets: scrolled by finger, no hover */
+export const isTouch = (): boolean => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
 export const prefersReducedMotion = (): boolean => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

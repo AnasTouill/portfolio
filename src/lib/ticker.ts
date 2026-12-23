@@ -25,12 +25,28 @@ const SLOWMO = import.meta.env.DEV ? Math.max(1, Number(new URLSearchParams(wind
 /** Seconds on the same clock as the ticker (rAF timestamps share performance.now's origin). */
 export const now = (): number => performance.now() / 1000 / SLOWMO;
 
+/** the quickest frames of the last second or so show what the display can do, even if others came late */
+let rate = 60;
+const recent: number[] = [];
+function measure(dt: number) {
+  if (dt <= 0 || dt > 0.05) return;
+  recent.push(dt);
+  if (recent.length < 90) return;
+  recent.sort((a, b) => a - b);
+  rate = Math.max(rate * 0.95, Math.min(240, 1 / recent[18]));
+  recent.length = 0;
+}
+
+/** Frames per second this display can show (60, 90, 120, 144...). */
+export const displayRate = (): number => rate;
+
 function frame(ms: number) {
   raf = 0;
   const t = ms / 1000 / SLOWMO;
   // after a background tab or a long task, clamp so nothing jumps
   const dt = last < 0 ? 1 / 60 : Math.min(Math.max(t - last, 0), 0.1);
   last = t;
+  measure(dt);
   const list = subs;
   for (let i = 0; i < list.length; i++) list[i].fn(t, dt);
   if (subs.length) raf = requestAnimationFrame(frame);

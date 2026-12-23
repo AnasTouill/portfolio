@@ -3,6 +3,7 @@ import { useRef, type CSSProperties } from 'react';
 import { LANGUAGES, PROFILE, STATS } from '../data/profile';
 import { srcSet, thumb } from '../lib/images';
 import { viewport } from '../lib/layout';
+import { isTouch } from '../lib/motion';
 import { enter, grow, useReveal } from '../lib/reveal';
 import { mulberry32 } from '../lib/rng';
 import { sceneState } from '../lib/sceneState';
@@ -27,7 +28,7 @@ function move(node: HTMLElement | null, x: number, y: number) {
 const MOTES = (() => {
   const r = mulberry32(42);
   const colors = ['#86efd3', '#a8c1ff', '#cdb5ff', '#eafff8'];
-  return Array.from({ length: 18 }, (_, i) => ({
+  return Array.from({ length: 12 }, (_, i) => ({
     front: i % 3 === 0,
     left: 6 + r() * 88,
     top: 6 + r() * 82,
@@ -71,8 +72,9 @@ function Motes({ front }: { front: boolean }) {
 /**
  * The photo lit by the scene instead of sitting on a card: a dark pocket keeps the particles off
  * the silhouette, nebula light glows behind the head, the figure dissolves into the background at
- * the bottom, a soft light follows the cursor across it (drifting on its own on touch screens),
- * and the layers move at different depths with the pointer and the scroll.
+ * the bottom, a soft light follows the cursor across it, and the layers move at different depths
+ * with the pointer and the scroll. Phones have no cursor, so there the light rests and only the
+ * dust and rings move: blending a moving light into the photo costs them half their frame rate.
  */
 function Portrait() {
   const root = useRef<HTMLDivElement>(null);
@@ -85,17 +87,20 @@ function Portrait() {
   /** smoothed pointer (px, py) and light position (lx, ly) */
   const m = useRef({ px: 0, py: 0, lx: 0.32, ly: 0.28 }).current;
 
+  const still = useRef(isTouch()).current;
+
   useScrollTick(
     root,
-    ({ top, left, w, h }, t, dt) => {
+    ({ top, left, w, h }, _t, dt) => {
+      if (still) return;
       const vh = viewport.h;
       const y0 = top - scrollState.y; // portrait top in the viewport
       const p = sceneState.pointer;
       const rx = ((p.x * 0.5 + 0.5) * viewport.w - left) / w; // pointer in portrait space (0..1 inside)
       const ry = ((0.5 - p.y * 0.5) * vh - y0) / h;
-      // the light follows the cursor, or drifts slowly across the figure on its own
-      m.lx = damp(m.lx, p.active ? clamp(rx, -0.25, 1.25) : 0.5 + 0.3 * Math.sin(t * 0.33), 3, dt);
-      m.ly = damp(m.ly, p.active ? clamp(ry, -0.25, 1.25) : 0.3 + 0.12 * Math.sin(t * 0.25 + 1.3), 3, dt);
+      // the light follows the cursor and goes home when that leaves
+      m.lx = damp(m.lx, p.active ? clamp(rx, -0.25, 1.25) : 0.32, 3, dt);
+      m.ly = damp(m.ly, p.active ? clamp(ry, -0.25, 1.25) : 0.28, 3, dt);
       move(light.current, (m.lx - 0.5) * w, (m.ly - 0.5) * h);
       // depth: pointer offset plus a little scroll parallax as the portrait crosses the screen
       m.px = damp(m.px, p.active ? clamp((rx - 0.5) * 2, -1.5, 1.5) : 0, 2.5, dt);
@@ -121,7 +126,10 @@ function Portrait() {
         </div>
         <div ref={rings} className="absolute inset-0" aria-hidden>
           <div className="absolute left-1/2 top-[30%] aspect-square w-[78%] -translate-x-1/2 -translate-y-1/2">
-            <div className="absolute inset-0 animate-spin-slow rounded-full border border-dashed border-mint-300/20" />
+            {/* drawn as a line: a dashed round border froze the first scroll while the browser prepared it */}
+            <svg viewBox="0 0 400 400" className="absolute inset-0 h-full w-full animate-spin-slow text-mint-300/25" fill="none" stroke="currentColor">
+              <circle cx="200" cy="200" r="199" strokeDasharray="3.2 3.05" vectorEffect="non-scaling-stroke" />
+            </svg>
             <div className="absolute inset-[-16%] animate-spin-rev rounded-full border border-white/[0.06]">
               <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-mint-300 shadow-[0_0_14px_#86efd3]" />
               <span className="absolute bottom-[18%] right-[2%] h-1.5 w-1.5 rounded-full bg-lilac-400 shadow-[0_0_12px_#b18cff]" />
@@ -144,9 +152,11 @@ function Portrait() {
             height={2000}
           />
           {/* scene light on the figure only (masked by the cut-out's alpha) */}
-          <div className="portrait-light" style={{ WebkitMaskImage: mask, maskImage: mask }} aria-hidden>
-            <div ref={light} className="portrait-light-blob" />
-          </div>
+          {!still && (
+            <div className="portrait-light" style={{ WebkitMaskImage: mask, maskImage: mask }} aria-hidden>
+              <div ref={light} className="portrait-light-blob will-change-transform" />
+            </div>
+          )}
         </div>
         <div ref={front} className="pointer-events-none absolute inset-0" aria-hidden>
           <div className="portrait-haze absolute -inset-x-[14%] -bottom-[22%] h-[52%]" />
@@ -166,28 +176,28 @@ export default function About() {
     <section id="about" data-formation="1" data-o="0.32" data-y="-0.35" className="section">
       <div className="container-x">
         <SectionHeading index="01" label="About" title={<>I turn data into products people <span className="text-gradient">actually use.</span></>} />
-        <div className="grid items-start gap-14 lg:grid-cols-[1.2fr_0.8fr]">
+        <div className="grid items-start gap-10 sm:gap-14 lg:grid-cols-[1.2fr_0.8fr]">
           <Reveal>
             <Portrait />
           </Reveal>
           <div>
             <Reveal>
-              <p className="text-xl leading-relaxed text-white/85 md:text-2xl">{PROFILE.intro}</p>
+              <p className="text-[19px] leading-relaxed text-white/90 sm:text-xl md:text-2xl">{PROFILE.intro}</p>
             </Reveal>
             {PROFILE.bio.map((p, i) => (
               <Reveal key={i} delay={0.05 * (i + 1)}>
-                <p className="mt-5 text-lg leading-relaxed text-white/80">{p}</p>
+                <p className="mt-4 text-[16.5px] leading-relaxed text-white/80 sm:mt-5 sm:text-lg">{p}</p>
               </Reveal>
             ))}
 
-            <div className="mt-10 grid grid-cols-2 gap-3">
+            <div className="mt-8 grid grid-cols-2 gap-3 max-[359px]:grid-cols-1 sm:mt-10">
               {STATS.map((s, i) => (
                 <Reveal key={s.label} delay={0.06 * i}>
-                  <div className="glass h-full rounded-2xl p-5">
+                  <div className="glass h-full rounded-2xl p-4 sm:p-5">
                     <div className="font-display text-4xl font-semibold tracking-tight text-white md:text-5xl">
                       <Counter to={s.value} suffix={s.suffix} />
                     </div>
-                    <p className="mt-2 text-sm leading-snug text-white/75">{s.label}</p>
+                    <p className="mt-2 text-pretty text-sm leading-snug text-white/75">{s.label}</p>
                   </div>
                 </Reveal>
               ))}
@@ -195,10 +205,10 @@ export default function About() {
 
             <Reveal className="mt-10">
               <h3 className="font-mono text-xs uppercase tracking-[0.25em] text-white/70">Languages</h3>
-              <ul ref={bars} className="mt-4 grid gap-4 sm:grid-cols-2">
+              <ul ref={bars} className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4">
                 {LANGUAGES.map((l) => (
                   <li key={l.name}>
-                    <div className="flex items-baseline justify-between text-sm">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
                       <span className="font-medium text-white/85">{l.name}</span>
                       <span className="text-white/70">{l.level}</span>
                     </div>

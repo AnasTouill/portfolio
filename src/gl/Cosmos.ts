@@ -3,7 +3,7 @@ import { mulberry32 } from '../lib/rng';
 import { emit, INTRO, sceneState } from '../lib/sceneState';
 import { viewport } from '../lib/layout';
 import { scrollState } from '../lib/smoothScroll';
-import { damp } from '../lib/ticker';
+import { damp, displayRate } from '../lib/ticker';
 import { bindAttr, createBuffer, finishProgram, modelView, perspective, programReady, startProgram, type GL, type Pending, type Program } from './core';
 import { buildFormations, layoutsFor, type Formations, type Layout } from './formations';
 import { FX_FS, FX_VS, PARTICLE_FS, PARTICLE_VS, STAR_FS, STAR_VS } from './shaders';
@@ -398,7 +398,7 @@ export class Cosmos {
 
   /**
    * Keeps the frame rate up once the intro is over: below ~50 fps it steps down the ladder (pixel
-   * ratio, then particles); after a long stretch at a full frame rate it tries one step back up, so
+   * ratio, then particles), and on a 90 or 120 Hz screen it trades pixel ratio for the extra frames; after a long stretch at a full frame rate it tries one step back up, so
    * a temporary slowdown (battery saver, a busy tab) doesn't cost quality for the rest of the visit.
    * A step up that fails makes the next attempt wait twice as long.
    */
@@ -412,11 +412,13 @@ export class Cosmos {
     const span = pf.t;
     pf.t = 0;
     pf.frames = 0;
-    if (fps < 50 && this.rung < this.ladder.length - 1) {
+    const target = Math.min(120, displayRate());
+    const next = this.ladder[this.rung + 1];
+    if (next && (fps < 50 || (fps < target * 0.82 && next.count === this.count))) {
       if (pf.good < 0) pf.patience = Math.min(60, pf.patience * 2); // the last step up didn't hold
       pf.good = 0;
       this.setRung(this.rung + 1);
-    } else if (fps >= 57) {
+    } else if (fps >= target * 0.94) {
       pf.good = Math.max(0, pf.good) + span;
       if (pf.good >= pf.patience && this.rung > 0) {
         this.setRung(this.rung - 1);

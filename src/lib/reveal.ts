@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { bezier, DUR, EASE, prefersReducedMotion } from './motion';
+import { bezier, DUR, EASE, isTouch, prefersReducedMotion } from './motion';
 
 /**
  * Entrance animations on the Web Animations API. They only touch opacity, translate, rotate, scale
@@ -24,6 +24,13 @@ export interface From {
 const OUT = bezier(EASE.out);
 /** a small overshoot for things that pop in */
 export const POP = 'cubic-bezier(0.34, 1.5, 0.64, 1)';
+
+/**
+ * A finger flings the page much faster than a wheel turns it, so on touch screens things start as
+ * soon as they come in, wait less for each other and settle quicker: nobody scrolls past blanks.
+ */
+const touch = isTouch();
+export const quick = (seconds: number): number => (touch ? seconds * 0.55 : seconds);
 
 const px = (v: number | string) => (typeof v === 'number' ? `${v}px` : v);
 
@@ -71,7 +78,7 @@ function watch(el: Element, seen: Seen): () => void {
         fn?.(past);
       }
     },
-    { rootMargin: '0px 0px -9% 0px' },
+    { rootMargin: touch ? '0px 0px -2% 0px' : '0px 0px -9% 0px' },
   );
   waiting.set(el, seen);
   io.observe(el);

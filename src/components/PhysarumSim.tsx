@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { isTouch } from '../lib/motion';
 import { addTick, ORDER } from '../lib/ticker';
 import { mulberry32 } from '../lib/rng';
 import { scrollState } from '../lib/smoothScroll';
@@ -307,17 +308,24 @@ function buildScene() {
 // ---- static art
 
 /** The farm at sunset, dry or green. Both versions consume the same random numbers so they line up exactly. */
+/** A round gradient from radius `r0` to `r1`. It always starts at the centre: the browser prepares any other kind separately, which froze the page for a moment on the first visit. */
+function radial(g: CanvasRenderingContext2D, x: number, y: number, r0: number, r1: number, stops: [number, string][]) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r1);
+  for (const [at, color] of stops) gr.addColorStop((r0 + at * (r1 - r0)) / r1, color);
+  return gr;
+}
+
 function paintFarm(g: CanvasRenderingContext2D, green: boolean) {
   const r = mulberry32(5);
   g.fillStyle = '#030508';
   g.fillRect(0, 0, W, H);
   // a low sun in the top-right corner
-  const sun = g.createRadialGradient(350, HY - 6, 1, 350, HY - 6, 175);
-  sun.addColorStop(0, 'rgba(255,226,160,1)');
-  sun.addColorStop(0.06, 'rgba(255,180,90,0.8)');
-  sun.addColorStop(0.3, 'rgba(190,90,40,0.28)');
-  sun.addColorStop(1, 'rgba(60,30,20,0)');
-  g.fillStyle = sun;
+  g.fillStyle = radial(g, 350, HY - 6, 0, 175, [
+    [0, 'rgba(255,226,160,1)'],
+    [0.06, 'rgba(255,180,90,0.8)'],
+    [0.3, 'rgba(190,90,40,0.28)'],
+    [1, 'rgba(60,30,20,0)'],
+  ]);
   g.fillRect(0, 0, W, HY + 1);
   ([['#1b1a22', 13, 0.9], ['#0e1016', 7, 2.1]] as const).forEach(([col, amp, ph]) => {
     g.beginPath();
@@ -462,10 +470,10 @@ function paintFarm(g: CanvasRenderingContext2D, green: boolean) {
   fade.addColorStop(1, 'rgba(3,5,8,0)');
   g.fillStyle = fade;
   g.fillRect(0, 0, W, H);
-  const glow = g.createRadialGradient(BODY[0], BODY[1], 4, BODY[0], BODY[1], 120);
-  glow.addColorStop(0, 'rgba(255,190,40,0.08)');
-  glow.addColorStop(1, 'rgba(255,190,40,0)');
-  g.fillStyle = glow;
+  g.fillStyle = radial(g, BODY[0], BODY[1], 0, 120, [
+    [0, 'rgba(255,190,40,0.08)'],
+    [1, 'rgba(255,190,40,0)'],
+  ]);
   g.fillRect(0, 0, W, H);
   const bottom = g.createLinearGradient(0, H - 44, 0, H);
   bottom.addColorStop(0, 'rgba(3,5,8,0)');
@@ -480,12 +488,12 @@ function makeBubble() {
   c.width = c.height = 64;
   const g = c.getContext('2d');
   if (!g) return c;
-  const gr = g.createRadialGradient(24, 22, 2, 32, 32, 31);
-  gr.addColorStop(0, '#fffbe0');
-  gr.addColorStop(0.25, '#ffe14a');
-  gr.addColorStop(0.7, '#f2a800');
-  gr.addColorStop(1, '#a86200');
-  g.fillStyle = gr;
+  g.fillStyle = radial(g, 24, 22, 0, 42, [
+    [0, '#fffbe0'],
+    [0.22, '#ffe14a'],
+    [0.58, '#f2a800'],
+    [1, '#a86200'],
+  ]);
   g.beginPath();
   g.arc(32, 32, 31, 0, Math.PI * 2);
   g.fill();
@@ -501,10 +509,10 @@ function makeBody(scale: number, bubble: HTMLCanvasElement) {
   if (!g) return { c, size };
   const r = mulberry32(3);
   g.setTransform(scale, 0, 0, scale, (size * scale) / 2, (size * scale) / 2);
-  const glow = g.createRadialGradient(0, 0, BODY_R * 0.6, 0, 0, size / 2);
-  glow.addColorStop(0, 'rgba(255,196,40,0.4)');
-  glow.addColorStop(1, 'rgba(255,170,0,0)');
-  g.fillStyle = glow;
+  g.fillStyle = radial(g, 0, 0, BODY_R * 0.6, size / 2, [
+    [0, 'rgba(255,196,40,0.4)'],
+    [1, 'rgba(255,170,0,0)'],
+  ]);
   g.fillRect(-size / 2, -size / 2, size, size);
   const ph = [r() * 6, r() * 6, r() * 6];
   const rad = (a: number) => BODY_R * (1 + 0.05 * Math.sin(5 * a + ph[0]) + 0.035 * Math.sin(9 * a + ph[1]) + 0.02 * Math.sin(17 * a + ph[2]));
@@ -515,12 +523,12 @@ function makeBody(scale: number, bubble: HTMLCanvasElement) {
     else blob.moveTo(rad(0), 0);
   }
   blob.closePath();
-  const fill = g.createRadialGradient(-BODY_R * 0.3, -BODY_R * 0.35, 1, 0, 0, BODY_R * 1.08);
-  fill.addColorStop(0, '#fff0a0');
-  fill.addColorStop(0.3, '#ffd23a');
-  fill.addColorStop(0.7, '#f2a90c');
-  fill.addColorStop(1, '#c87a00');
-  g.fillStyle = fill;
+  g.fillStyle = radial(g, -BODY_R * 0.3, -BODY_R * 0.35, 0, BODY_R * 1.5, [
+    [0, '#fff0a0'],
+    [0.24, '#ffd23a'],
+    [0.6, '#f2a90c'],
+    [1, '#c87a00'],
+  ]);
   g.fill(blob);
   g.save();
   g.clip(blob);
@@ -540,15 +548,15 @@ function makeBody(scale: number, bubble: HTMLCanvasElement) {
     g.lineWidth = 0.45;
     g.stroke();
   }
-  const spec = g.createRadialGradient(-BODY_R * 0.38, -BODY_R * 0.42, 0, -BODY_R * 0.38, -BODY_R * 0.42, BODY_R * 0.7);
-  spec.addColorStop(0, 'rgba(255,255,235,0.35)');
-  spec.addColorStop(1, 'rgba(255,255,235,0)');
-  g.fillStyle = spec;
+  g.fillStyle = radial(g, -BODY_R * 0.38, -BODY_R * 0.42, 0, BODY_R * 0.7, [
+    [0, 'rgba(255,255,235,0.35)'],
+    [1, 'rgba(255,255,235,0)'],
+  ]);
   g.fillRect(-BODY_R * 1.2, -BODY_R * 1.2, BODY_R * 2.4, BODY_R * 2.4);
-  const rim = g.createRadialGradient(0, 0, BODY_R * 0.75, 0, 0, BODY_R * 1.05);
-  rim.addColorStop(0, 'rgba(120,60,0,0)');
-  rim.addColorStop(1, 'rgba(120,60,0,0.45)');
-  g.fillStyle = rim;
+  g.fillStyle = radial(g, 0, 0, BODY_R * 0.75, BODY_R * 1.05, [
+    [0, 'rgba(120,60,0,0)'],
+    [1, 'rgba(120,60,0,0.45)'],
+  ]);
   g.fillRect(-BODY_R * 1.2, -BODY_R * 1.2, BODY_R * 2.4, BODY_R * 2.4);
   g.restore();
   for (let i = 0; i < 22; i++) {
@@ -1013,6 +1021,7 @@ export default function PhysarumSim() {
       };
     }
 
+    const full = isTouch() ? 60 : 120;
     let owed = 0; // time since the last redraw
     let started = false;
     let off: (() => void) | null = null;
@@ -1022,11 +1031,11 @@ export default function PhysarumSim() {
       t += dt;
       if (t >= T_FADE) t = 0;
       report();
-      // redrawing is the costliest thing on the page: 60 a second is plenty (30 while thousands of
-      // strands are growing), and while the page is scrolling it makes room for the scroll
+      // redrawing is the costliest thing on the page: a computer gets up to 120 a second, a phone 60,
+      // and half of that while thousands of strands are growing or the page is scrolling
       owed += dt;
       const busy = t < decor.end || Math.abs(scrollState.velocity) > 150;
-      if (owed < (busy ? 1 / 30 : 1 / 60) - 0.002) return;
+      if (owed < (busy ? 2 : 1) / full - 0.002) return;
       owed = 0;
       draw(t);
     };
@@ -1081,7 +1090,7 @@ export default function PhysarumSim() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-4 py-3 font-mono text-[12px] text-white/75 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-white/10 px-4 py-2.5 font-mono text-[12px] leading-[18px] sm:gap-3 sm:py-3 text-white/75 sm:px-5">
         <span className="flex items-center gap-2">
           <span className="relative flex h-2 w-2">
             <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-70 ${stage === 2 ? 'bg-azure-400' : 'bg-[#ffce20]'}`} />
@@ -1089,11 +1098,11 @@ export default function PhysarumSim() {
           </span>
           step {stage + 1}/3
         </span>
-        <span className="min-w-0 flex-1 text-white/80 sm:text-center">{STEPS[stage]}</span>
+        <span className="order-last min-h-[36px] min-w-0 basis-full text-white/80 sm:order-none sm:min-h-0 sm:flex-1 sm:basis-0 sm:text-center">{STEPS[stage]}</span>
         <button
           type="button"
           onClick={() => replayRef.current()}
-          className="flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-1 text-white/85 transition hover:border-mint-300/60 hover:text-mint-200"
+          className="flex h-11 items-center gap-1.5 rounded-full border border-white/20 px-4 text-white/85 sm:h-auto sm:px-3 sm:py-1 transition hover:border-mint-300/60 hover:text-mint-200"
         >
           <RotateCcw size={12} /> replay
         </button>
