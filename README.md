@@ -1,6 +1,6 @@
 # Anas Touil · Portfolio
 
-Data/AI portfolio: React + TypeScript + Three.js (react-three-fiber) + Framer Motion + Lenis + Tailwind.
+Data/AI portfolio: React + TypeScript + Three.js + Framer Motion + Lenis + Tailwind.
 
 ## Edit the content
 
@@ -18,15 +18,11 @@ Open http://localhost:5180.
 
 ## Publish it
 
-```powershell
-npm run build
-```
+Every push to `main` builds the site and publishes it to GitHub Pages (`.github/workflows/deploy.yml`):
+https://anastouill.github.io/portfolio/
 
-Upload the **`dist/`** folder to any static host. It uses relative paths, so it works on:
-
-- **Netlify** or **Vercel**: drag-and-drop `dist/`, or connect the repo (build command `npm run build`, output `dist`).
-- **GitHub Pages**: push `dist/` to a `gh-pages` branch (works under `/<repo>/` too).
-- **Cloudflare Pages** or any web server.
+To host it elsewhere, run `npm run build` and upload the **`dist/`** folder to Netlify, Vercel, Cloudflare Pages or
+any web server (it uses relative paths). Then update the link-preview addresses in `index.html`.
 
 ## What's inside
 
@@ -36,8 +32,8 @@ Upload the **`dist/`** folder to any static host. It uses relative paths, so it 
 | Scroll entrances (Web Animations API, off the main thread), scroll-linked effects and the shared frame loop | `src/lib/reveal.ts`, `useScrollTick.ts`, `ticker.ts` |
 | Live slime-mold (Physarum) simulation for Ain-Mizu, click to add water sources | `src/components/PhysarumSim.tsx` |
 | Procedural 3D smart city for UrbanTech | `src/three/CityScene.tsx` |
-| Project galleries with real screenshots and charts (`public/img/projects/`), full-screen viewer, interactive Olist schema and BarchaThon route | `src/components/ProjectGallery.tsx`, `src/components/viz/` |
+| Project cards that open into a window (gallery, tabs, previous/next), with real screenshots and charts (`public/img/projects/`), full-screen viewer and interactive demos | `src/components/Projects.tsx`, `ProjectWindow.tsx`, `ProjectGallery.tsx`, `projectDemos.tsx`, `viz/` |
 | Skills sphere, timeline, certificates lightbox, preloader, magnetic buttons, tilt cards | `src/components/` |
 
-Deep links work: `…/#projects` opens the page at that section.
+Deep links work: `…/#projects` opens the page at that section, `…/#project-olist` opens that project's window.
 Respects "reduce motion" settings; the page still works if WebGL is unavailable.

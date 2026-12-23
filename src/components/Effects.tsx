@@ -1,10 +1,11 @@
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Component, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FORMATION_NAMES, emit, sceneState } from '../lib/sceneState';
 import { thumb } from '../lib/images';
-import { lockScroll, scrollState } from '../lib/smoothScroll';
+import { useModalLayer } from '../lib/modal';
+import { scrollState } from '../lib/smoothScroll';
 import { addTick, damp, ORDER } from '../lib/ticker';
 import { useFormation, useIntroDone, useParticleCount } from '../lib/useSceneState';
 
@@ -105,30 +106,26 @@ export function GalleryViewer({ items, index, onClose, onIndex }: { items: Galle
   const many = items.length > 1;
   const go = useCallback((d: number) => onIndex((i + d + items.length) % items.length), [i, items.length, onIndex]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowRight' && many) go(1);
-      else if (e.key === 'ArrowLeft' && many) go(-1);
-    };
-    window.addEventListener('keydown', onKey);
-    lockScroll(true);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      lockScroll(false);
-    };
-  }, [open, onClose, go, many]);
+  const root = useRef<HTMLDivElement>(null);
+  useModalLayer(open, root, (e) => {
+    if (e.key === 'Escape') onClose();
+    else if (e.key === 'ArrowRight' && many) go(1);
+    else if (e.key === 'ArrowLeft' && many) go(-1);
+    else return false;
+    return true;
+  });
 
   const item = items[i];
   // closes instantly (no exit animation): an unfinished exit could otherwise leave an invisible layer over the page
   if (typeof document === 'undefined' || !open || !item) return null;
   return createPortal(
-        <motion.div
+        <m.div
+          ref={root}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={item.caption ?? 'Image viewer'}
-          className="fixed inset-0 z-[200] flex flex-col bg-[#03050a]/95"
+          className="fixed inset-0 z-[200] flex flex-col bg-[#03050a]/95 !outline-none"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.2 }}
@@ -151,7 +148,7 @@ export function GalleryViewer({ items, index, onClose, onIndex }: { items: Galle
           {/* image */}
           <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 sm:px-20">
             {/* keyed fade-in only (no exit chain), so closing is never delayed by an image swap */}
-            <motion.img
+            <m.img
               key={item.src}
               src={item.src}
               alt={item.caption ?? ''}
@@ -216,7 +213,7 @@ export function GalleryViewer({ items, index, onClose, onIndex }: { items: Galle
               </div>
             )}
           </div>
-        </motion.div>,
+        </m.div>,
     document.body,
   );
 }

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { ArrowUpRight, Check, Copy, Download, Github, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { LANGUAGES, PROFILE } from '../data/profile';
@@ -45,10 +45,10 @@ export function Contact() {
             </Magnetic>
             <button type="button" onClick={copy} className="btn-ghost" aria-live="polite">
               <AnimatePresence mode="wait" initial={false}>
-                <motion.span key={copied ? 'ok' : 'copy'} className="flex items-center gap-2" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
+                <m.span key={copied ? 'ok' : 'copy'} className="flex items-center gap-2" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
                   {copied ? <Check size={16} className="text-mint-300" /> : <Copy size={16} />}
                   {copied ? 'Copied' : 'Copy email'}
-                </motion.span>
+                </m.span>
               </AnimatePresence>
             </button>
           </div>

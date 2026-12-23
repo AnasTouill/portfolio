@@ -1,9 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { sceneState, stageAtLeast, subscribe, type Stage } from './sceneState';
-
-export function useStage(): Stage {
-  return useSyncExternalStore(subscribe, () => sceneState.stage);
-}
+import { sceneState, stageAtLeast, subscribe } from './sceneState';
 
 /** True from the detonation on: hero text, nav and scroll come alive. */
 export function useIntroDone(): boolean {

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Cosmos, type Anchor } from '../gl/Cosmos';
 import { viewport } from '../lib/layout';
-import { emit, sceneState } from '../lib/sceneState';
+import { emit, sceneState, stageAtLeast } from '../lib/sceneState';
 import { addTick, ORDER } from '../lib/ticker';
 
 const num = (v: string | undefined) => (v === undefined || v === '' ? undefined : Number(v));
@@ -46,7 +46,11 @@ export default function CosmosCanvas({ reduced }: { reduced: boolean }) {
 
     if (import.meta.env.DEV) (window as unknown as { __cosmos?: Cosmos }).__cosmos = engine; // for benchmarks in dev tools
 
-    const fit = () => engine.resize(el.clientWidth, el.clientHeight);
+    let stale = true; // a resize wipes the canvas, so it needs one new frame even while resting
+    const fit = () => {
+      engine.resize(el.clientWidth, el.clientHeight);
+      stale = true;
+    };
     fit();
 
     // section positions change as fonts and images arrive: re-measure at most once per frame
@@ -82,7 +86,16 @@ export default function CosmosCanvas({ reduced }: { reduced: boolean }) {
     document.documentElement.addEventListener('pointerleave', onLeave);
     window.addEventListener('blur', onLeave);
 
-    const off = addTick((t, dt) => engine.frame(t, dt), ORDER.scene);
+    // its clock stops while it rests, so nothing jumps when it carries on
+    let rested = 0;
+    const off = addTick((t, dt) => {
+      if (sceneState.paused && stageAtLeast('done')) {
+        rested += dt;
+        if (!stale) return;
+      }
+      stale = false;
+      engine.frame(t - rested, dt);
+    }, ORDER.scene);
 
     return () => {
       off();

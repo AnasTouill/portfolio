@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useInView } from 'framer-motion';
+import { AnimatePresence, m, useInView } from 'framer-motion';
 import { ArrowRight, Download, Github, Mail, Trophy } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PROFILE } from '../data/profile';
@@ -81,7 +81,7 @@ function RotatingWord({ words }: { words: string[] }) {
   return (
     <span ref={ref} className="relative inline-grid align-bottom">
       <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
+        <m.span
           key={words[i]}
           className="text-gradient col-start-1 row-start-1 whitespace-nowrap"
           initial={{ y: '70%', opacity: 0 }}
@@ -90,7 +90,7 @@ function RotatingWord({ words }: { words: string[] }) {
           transition={{ duration: 0.7, ease: EASE.out }}
         >
           {words[i]}
-        </motion.span>
+        </m.span>
       </AnimatePresence>
     </span>
   );

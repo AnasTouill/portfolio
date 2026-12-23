@@ -1,6 +1,6 @@
-import { AnimatePresence, motion, useInView, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, m, useInView, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Maximize2, MousePointerClick, Trophy } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import type { ProjectMedia } from '../data/profile';
 import { srcSet, thumb } from '../lib/images';
 import { EASE } from '../lib/motion';
@@ -9,7 +9,7 @@ import { GalleryViewer } from './Effects';
 export type Slide = (ProjectMedia & { kind: 'image' }) | { kind: 'node'; caption: string; label: string; node: () => ReactNode };
 
 const DURATION = 4.5; // seconds per image while auto-playing
-const SIZES = '(min-width: 1024px) 62vw, 100vw';
+const SIZES = '(min-width: 1024px) 740px, 100vw';
 
 /**
  * Blurred backdrop in the colours of the current image. The picture is drawn once onto a 24x14
@@ -38,8 +38,10 @@ function Ambient({ src }: { src: string }) {
  * Visual-first project media: big stage with crossfade + Ken Burns, blurred ambient backdrop,
  * arrows / swipe / thumbnails with an auto-play progress bar, and a full-screen viewer on click.
  * Interactive demos (3D city, star schema...) can be slides too; auto-play pauses on them.
+ * `data-stage` and `data-fade` tell the project window what flies in and what fades in around it.
  */
-export default function ProjectGallery({ slides, accent, badge }: { slides: Slide[]; accent: string; badge?: string }) {
+export default function ProjectGallery({ slides, accent, badge, step }: { slides: Slide[]; accent: string; badge?: string; step?: MutableRefObject<((d: number) => void) | null> }) {
+  const strip = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { margin: '-20% 0px' });
   const reduce = useReducedMotion();
@@ -59,6 +61,23 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
     },
     [i, slides.length],
   );
+
+  // the window's arrow keys turn the pictures
+  useEffect(() => {
+    if (!step) return;
+    step.current = (d) => go(i + d);
+    return () => {
+      step.current = null;
+    };
+  }, [step, go, i]);
+
+  // keep the current thumbnail in sight (moves the strip only, never the page)
+  useEffect(() => {
+    const el = strip.current;
+    const t = el?.children[i] as HTMLElement | undefined;
+    if (!el || !t || el.scrollWidth <= el.clientWidth) return;
+    el.scrollTo({ left: t.offsetLeft - (el.clientWidth - t.offsetWidth) / 2, behavior: reduce ? 'auto' : 'smooth' });
+  }, [i, reduce]);
 
   // auto-play walks through the images only; it stops on an interactive slide the visitor picked
   const playing = images.length > 1 && inView && !hover && viewer === null && !reduce && s.kind === 'image';
@@ -100,11 +119,12 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
   };
 
   return (
-    <div ref={ref} className="relative overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#05060b]" onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(true)} onPointerLeave={() => setHover(false)}>
-      {/* ambient glow from the current image */}
+    <div ref={ref} className="relative" onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(true)} onPointerLeave={() => setHover(false)}>
+      {/* frame, with an ambient glow from the current image */}
+      <div data-fade="" className="absolute inset-0 overflow-hidden rounded-[1.4rem] border border-white/10 bg-[#05060b]" aria-hidden>
       <AnimatePresence initial={false}>
         {s.kind === 'image' && s.bg !== 'white' && (
-          <motion.div
+          <m.div
             key={`amb-${s.src}`}
             className="absolute -inset-16 opacity-50"
             initial={{ opacity: 0 }}
@@ -114,16 +134,17 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
             aria-hidden
           >
             <Ambient src={s.src} />
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
-      <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-black/70" aria-hidden />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-black/70" />
+      </div>
 
-      <div className="relative p-2.5 sm:p-3">
+      <div className="relative p-2.5">
         {/* stage */}
-        <div className="relative aspect-[4/3] overflow-hidden rounded-[1.2rem] bg-black/60 sm:aspect-video" style={{ boxShadow: `0 0 0 1px ${accent}40, 0 20px 60px -24px ${accent}99` }}>
+        <div data-stage="" className="relative aspect-[4/3] overflow-hidden rounded-[1rem] bg-black/60 sm:aspect-video" style={{ boxShadow: `0 0 0 1px ${accent}40, 0 20px 60px -24px ${accent}99` }}>
           <AnimatePresence initial={false} custom={dir}>
-            <motion.div
+            <m.div
               key={s.kind === 'image' ? s.src : `node-${s.label}`}
               custom={dir}
               className="absolute inset-0"
@@ -138,7 +159,7 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
               transition={{ duration: 0.75, ease: EASE.out }}
             >
               {s.kind === 'image' ? (
-                <motion.button
+                <m.button
                   type="button"
                   onClick={openViewer}
                   className={`group absolute inset-0 block h-full w-full cursor-zoom-in ${s.bg === 'white' ? 'bg-white' : ''}`}
@@ -164,28 +185,28 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
                     sizes={SIZES}
                     alt={s.caption}
                     draggable={false}
-                    loading="lazy"
-                    decoding="async"
+                    decoding={i === 0 ? 'sync' : 'async'} // the first one is already decoded on the card: no blank frame
                     className={`h-full w-full select-none ${s.fit === 'contain' ? `object-contain ${s.bg === 'white' ? 'p-3 sm:p-5' : ''}` : `object-cover ${reduce ? '' : 'ken-burns'}`}`}
                     style={{ transformOrigin: s.focus ?? '50% 50%', animationDuration: `${DURATION + 1.5}s` }}
                   />
-                </motion.button>
+                </m.button>
               ) : (
-                <div className="absolute inset-0">{s.node()}</div>
+                <div className="absolute inset-x-0 bottom-[3.75rem] top-0">{s.node()}</div>
               )}
-            </motion.div>
+            </m.div>
           </AnimatePresence>
 
           {/* overlays */}
-          {s.kind === 'image' && s.bg !== 'white' && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/80 to-transparent" />}
-          {badge && (
-            <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-ember-400 px-3 py-1 text-[12px] font-bold text-ink-950 shadow-lg">
+          {s.kind === 'image' && s.bg !== 'white' && <div data-fade="" className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/80 to-transparent" />}
+          {badge && s.kind === 'image' && (
+            <div data-fade="" className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-ember-400 px-3 py-1 text-[12px] font-bold text-ink-950 shadow-lg">
               <Trophy size={13} /> {badge}
             </div>
           )}
           {s.kind === 'image' && (
             <button
               type="button"
+              data-fade=""
               onClick={openViewer}
               className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/25 bg-black/70 text-white transition hover:bg-black"
               aria-label="View full screen"
@@ -193,9 +214,9 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
               <Maximize2 size={15} />
             </button>
           )}
-          <div className="pointer-events-none absolute bottom-3 left-4 right-28 z-10">
+          <div data-fade="" className="pointer-events-none absolute bottom-3 left-4 right-28 z-10">
             <AnimatePresence mode="wait" initial={false}>
-              <motion.p
+              <m.p
                 key={s.caption}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -205,11 +226,11 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
               >
                 {s.kind === 'node' && <MousePointerClick size={15} style={{ color: accent }} />}
                 {s.caption}
-              </motion.p>
+              </m.p>
             </AnimatePresence>
           </div>
           {many && (
-            <div className="absolute bottom-3 right-3 z-10 flex gap-1.5">
+            <div data-fade="" className="absolute bottom-3 right-3 z-10 flex gap-1.5">
               <button type="button" onClick={() => go(i - 1)} aria-label="Previous" className="grid h-9 w-9 place-items-center rounded-full border border-white/25 bg-black/70 text-white transition hover:bg-black">
                 <ChevronLeft size={17} />
               </button>
@@ -222,7 +243,7 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
 
         {/* thumbnails */}
         {many && (
-          <div className="thin-x mt-2.5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Project media">
+          <div ref={strip} data-fade="" className="no-bar relative mt-2.5 flex gap-2 overflow-x-auto p-0.5 pb-1" role="tablist" aria-label="Project media">
             {slides.map((sl, k) => {
               const active = k === i;
               return (
@@ -233,7 +254,7 @@ export default function ProjectGallery({ slides, accent, badge }: { slides: Slid
                   aria-selected={active}
                   aria-label={sl.caption}
                   onClick={() => go(k)}
-                  className={`relative h-14 w-24 shrink-0 overflow-hidden rounded-lg transition duration-300 sm:h-16 sm:w-28 ${active ? '' : 'opacity-55 hover:opacity-100'}`}
+                  className={`relative h-12 w-[5.4rem] shrink-0 overflow-hidden rounded-lg transition-opacity duration-300 sm:h-14 sm:w-[6.2rem] ${active ? '' : 'opacity-55 hover:opacity-100'}`}
                   style={{ boxShadow: active ? `0 0 0 2px ${accent}` : '0 0 0 1px rgba(255,255,255,0.15)' }}
                 >
                   {sl.kind === 'image' ? (

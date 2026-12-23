@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { Boxes, ScanSearch, Timer, TrendingUp, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { gaussian, mulberry32 } from '../../lib/rng';
@@ -49,20 +49,20 @@ function StarSchema() {
         </linearGradient>
       </defs>
       {DIMS.map(([x, y], i) => (
-        <motion.g key={`d${i}`} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 + i * 0.06 }} style={{ transformOrigin: `${x}px ${y}px` }}>
+        <m.g key={`d${i}`} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 + i * 0.06 }} style={{ transformOrigin: `${x}px ${y}px` }}>
           <rect x={x - 42} y={y - 14} width="84" height="28" rx="8" fill="#0f1626" stroke="#7aa2ff" strokeOpacity="0.55" />
           <text x={x} y={y + 4} textAnchor="middle" className="fill-azure-300 font-mono" fontSize="10.5">
             DIM {i + 1}
           </text>
-        </motion.g>
+        </m.g>
       ))}
       {FACTS.map((y, i) => (
-        <motion.g key={`f${i}`} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.45 + i * 0.08 }} style={{ transformOrigin: `210px ${y}px` }}>
+        <m.g key={`f${i}`} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.45 + i * 0.08 }} style={{ transformOrigin: `210px ${y}px` }}>
           <rect x="164" y={y - 17} width="92" height="34" rx="10" fill="rgba(95,227,192,0.10)" stroke="#5fe3c0" strokeOpacity="0.8" />
           <text x="210" y={y + 4} textAnchor="middle" className="fill-mint-200 font-mono" fontSize="11" fontWeight="600">
             FACT {i + 1}
           </text>
-        </motion.g>
+        </m.g>
       ))}
     </svg>
   );
@@ -90,7 +90,7 @@ function Segments() {
         <line key={y} x1="20" x2="400" y1={y} y2={y} stroke="white" strokeOpacity="0.05" />
       ))}
       {pts.map((p, i) => (
-        <motion.g key={i} initial={{ opacity: 0, scale: 0 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: (i % 50) * 0.012, type: 'spring', stiffness: 300, damping: 20 }} style={{ transformOrigin: `${p.x}px ${p.y}px` }}>
+        <m.g key={i} initial={{ opacity: 0, scale: 0 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: (i % 50) * 0.012, type: 'spring', stiffness: 300, damping: 20 }} style={{ transformOrigin: `${p.x}px ${p.y}px` }}>
           {p.outlier ? (
             <>
               <circle cx={p.x} cy={p.y} r="7" fill="none" stroke={p.c} strokeOpacity="0.8">
@@ -101,7 +101,7 @@ function Segments() {
           ) : (
             <circle cx={p.x} cy={p.y} r="2.6" fill={p.c} fillOpacity="0.85" />
           )}
-        </motion.g>
+        </m.g>
       ))}
     </svg>
   );
@@ -130,7 +130,7 @@ export default function OlistViz() {
               onClick={() => setTab(k)}
               className={`relative rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.15em] transition-colors ${tab === k ? 'text-ink-950' : 'text-white/75 hover:text-white'}`}
             >
-              {tab === k && <motion.span layoutId="olist-tab" className="absolute inset-0 rounded-full bg-mint-300" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
+              {tab === k && <m.span layoutId="olist-tab" className="absolute inset-0 rounded-full bg-mint-300" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
               <span className="relative">{k === 'bi' ? 'BI · warehouse' : 'ML · models'}</span>
             </button>
           ))}
@@ -140,9 +140,9 @@ export default function OlistViz() {
 
       <div className="relative min-h-0 flex-1">
         <AnimatePresence mode="wait">
-          <motion.div key={tab} className="absolute inset-0 p-3" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35 }}>
+          <m.div key={tab} className="absolute inset-0 p-3" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35 }}>
             {tab === 'bi' ? <StarSchema /> : <Segments />}
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
 
@@ -158,7 +158,7 @@ export default function OlistViz() {
             <div className="rounded-xl border border-mint-300/25 bg-mint-300/[0.06] px-3 py-2">
               <div className="font-mono text-[10px] uppercase tracking-[0.15em] text-mint-300/80">Repeat-rate target</div>
               <div className="flex items-center gap-2 text-sm text-white/85">
-                3% <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/10"><motion.span className="absolute inset-0 origin-left rounded-full bg-mint-300" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} transition={{ duration: 1.6, ease: 'easeOut' }} /></span> 5%
+                3% <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/10"><m.span className="absolute inset-0 origin-left rounded-full bg-mint-300" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} transition={{ duration: 1.6, ease: 'easeOut' }} /></span> 5%
               </div>
             </div>
           </div>

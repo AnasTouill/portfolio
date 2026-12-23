@@ -131,10 +131,6 @@ export class Cosmos {
     this.setup();
   }
 
-  get quality(): Quality {
-    return this.q;
-  }
-
   private setup() {
     const gl = this.gl;
     this.posBuf = this.data.positions.map((p) => createBuffer(gl, p));

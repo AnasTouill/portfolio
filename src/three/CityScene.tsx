@@ -1,7 +1,27 @@
-import { Canvas, useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
-import * as THREE from 'three';
+import { useEffect, useRef } from 'react';
+import {
+  ACESFilmicToneMapping,
+  BoxGeometry,
+  Color,
+  Fog,
+  GridHelper,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  type Material,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  PerspectiveCamera,
+  PlaneGeometry,
+  RingGeometry,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  WebGLRenderer,
+} from 'three';
+import { prefersReducedMotion } from '../lib/motion';
 import { mulberry32 } from '../lib/rng';
+import { addTick } from '../lib/ticker';
 
 /** Procedural smart city for UrbanTech: lit windows, traffic, monitored zones and one fire alert. */
 
@@ -83,152 +103,184 @@ const CITY = (() => {
   return { items, rand, alert };
 })();
 
-function Buildings() {
-  const mesh = useRef<THREE.InstancedMesh>(null);
-  const { geometry, material, items } = useMemo(() => {
-    const items = CITY.items;
-    const geometry = new THREE.BoxGeometry(1, 1, 1);
-    geometry.translate(0, 0.5, 0);
-    geometry.setAttribute('aRand', new THREE.InstancedBufferAttribute(new Float32Array(CITY.rand), 1));
-    const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uTime: { value: 0 } } });
-    return { geometry, material, items };
-  }, []);
+type Animate = (t: number) => void;
 
-  useEffect(() => {
-    const m = mesh.current;
-    if (!m) return;
-    const o = new THREE.Object3D();
-    items.forEach((it, k) => {
-      o.position.set(it.x, 0, it.z);
-      o.scale.set(0.92, it.h, 0.92);
-      o.updateMatrix();
-      m.setMatrixAt(k, o.matrix);
-    });
-    m.instanceMatrix.needsUpdate = true;
-  }, [items]);
-  useEffect(
-    () => () => {
-      geometry.dispose();
-      material.dispose();
-    },
-    [geometry, material],
-  );
-  useFrame((s) => {
-    material.uniforms.uTime.value = s.clock.elapsedTime;
+function addBuildings(scene: Scene): Animate {
+  const geometry = new BoxGeometry(1, 1, 1);
+  geometry.translate(0, 0.5, 0);
+  geometry.setAttribute('aRand', new InstancedBufferAttribute(new Float32Array(CITY.rand), 1));
+  const material = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uTime: { value: 0 } } });
+  const mesh = new InstancedMesh(geometry, material, CITY.items.length);
+  const o = new Object3D();
+  CITY.items.forEach((it, k) => {
+    o.position.set(it.x, 0, it.z);
+    o.scale.set(0.92, it.h, 0.92);
+    o.updateMatrix();
+    mesh.setMatrixAt(k, o.matrix);
   });
-  return <instancedMesh ref={mesh} args={[geometry, material, items.length]} />;
+  scene.add(mesh);
+  return (t) => {
+    material.uniforms.uTime.value = t;
+  };
 }
 
 /** Small glowing cars driving along the streets (transport module). */
-function Traffic({ still }: { still: boolean }) {
-  const mesh = useRef<THREE.InstancedMesh>(null);
-  const cars = useMemo(() => {
-    const rng = mulberry32(7);
-    const lanes: number[] = [];
-    for (let i = 0; i < N; i++) if (isStreet(i)) lanes.push((i - (N - 1) / 2) * STEP);
-    return Array.from({ length: 18 }, (_, k) => ({
-      lane: lanes[k % lanes.length] + (rng() < 0.5 ? -0.16 : 0.16),
-      alongX: k % 2 === 0,
-      offset: rng() * 16,
-      speed: (0.9 + rng() * 1.2) * (rng() < 0.5 ? -1 : 1),
-      warm: rng() < 0.45,
-    }));
-  }, []);
-  useEffect(() => {
-    const m = mesh.current;
-    if (!m) return;
-    const c = new THREE.Color();
-    cars.forEach((car, k) => m.setColorAt(k, c.set(car.warm ? '#ffc37a' : '#86efd3')));
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    (m.material as THREE.Material).needsUpdate = true; // recompile with per-instance colours
-  }, [cars]);
-  const o = useMemo(() => new THREE.Object3D(), []);
-  useFrame((s) => {
-    const m = mesh.current;
-    if (!m) return;
-    const t = still ? 2 : s.clock.elapsedTime;
+function addTraffic(scene: Scene): Animate {
+  const rng = mulberry32(7);
+  const lanes: number[] = [];
+  for (let i = 0; i < N; i++) if (isStreet(i)) lanes.push((i - (N - 1) / 2) * STEP);
+  const cars = Array.from({ length: 18 }, (_, k) => ({
+    lane: lanes[k % lanes.length] + (rng() < 0.5 ? -0.16 : 0.16),
+    alongX: k % 2 === 0,
+    offset: rng() * 16,
+    speed: (0.9 + rng() * 1.2) * (rng() < 0.5 ? -1 : 1),
+    warm: rng() < 0.45,
+  }));
+  const mesh = new InstancedMesh(new SphereGeometry(0.07, 8, 8), new MeshBasicMaterial({ toneMapped: false }), cars.length);
+  mesh.frustumCulled = false; // they move, and the whole city is in view anyway
+  const c = new Color();
+  cars.forEach((car, k) => mesh.setColorAt(k, c.set(car.warm ? '#ffc37a' : '#86efd3')));
+  scene.add(mesh);
+  const o = new Object3D();
+  return (t) => {
     cars.forEach((car, k) => {
-      const p = (((car.offset + t * car.speed) % 16) + 16) % 16 - 8;
+      const p = ((((car.offset + t * car.speed) % 16) + 16) % 16) - 8;
       if (car.alongX) o.position.set(p, 0.08, car.lane);
       else o.position.set(car.lane, 0.08, p);
       o.updateMatrix();
-      m.setMatrixAt(k, o.matrix);
+      mesh.setMatrixAt(k, o.matrix);
     });
-    m.instanceMatrix.needsUpdate = true;
-  });
-  return (
-    <instancedMesh ref={mesh} args={[undefined, undefined, cars.length]}>
-      <sphereGeometry args={[0.07, 8, 8]} />
-      <meshBasicMaterial toneMapped={false} />
-    </instancedMesh>
-  );
+    mesh.instanceMatrix.needsUpdate = true;
+  };
 }
 
-function Pulse({ x, z, color, speed = 1, alert = false, top = 0 }: { x: number; z: number; color: string; speed?: number; alert?: boolean; top?: number }) {
-  const ring = useRef<THREE.Mesh>(null);
-  const mat = useRef<THREE.MeshBasicMaterial>(null);
-  useFrame((s) => {
-    const t = ((s.clock.elapsedTime * speed) % 2) / 2;
-    ring.current?.scale.setScalar(0.6 + t * 2.4);
-    if (mat.current) mat.current.opacity = (1 - t) * (alert ? 0.95 : 0.65);
-  });
-  return (
-    <group position={[x, 0.03, z]}>
-      <mesh ref={ring} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[0.5, 0.58, 48]} />
-        <meshBasicMaterial ref={mat} color={color} transparent depthWrite={false} toneMapped={false} />
-      </mesh>
-      <mesh position={[0, alert ? top + 0.35 : 0.1, 0]}>
-        <sphereGeometry args={[alert ? 0.12 : 0.08, 12, 12]} />
-        <meshBasicMaterial color={color} toneMapped={false} />
-      </mesh>
-    </group>
-  );
+/** A monitored zone: a dot with a ring spreading out from it. */
+function addPulse(scene: Scene, { x, z, color, speed = 1, alert = false, top = 0 }: { x: number; z: number; color: string; speed?: number; alert?: boolean; top?: number }): Animate {
+  const mat = new MeshBasicMaterial({ color, transparent: true, depthWrite: false, toneMapped: false });
+  const ring = new Mesh(new RingGeometry(0.5, 0.58, 48), mat);
+  ring.position.set(x, 0.03, z);
+  ring.rotation.x = -Math.PI / 2;
+  const dot = new Mesh(new SphereGeometry(alert ? 0.12 : 0.08, 12, 12), new MeshBasicMaterial({ color, toneMapped: false }));
+  dot.position.set(x, 0.03 + (alert ? top + 0.35 : 0.1), z);
+  scene.add(ring, dot);
+  return (time) => {
+    const t = ((time * speed) % 2) / 2;
+    ring.scale.setScalar(0.6 + t * 2.4);
+    mat.opacity = (1 - t) * (alert ? 0.95 : 0.65);
+  };
 }
 
-/** Fixed camera for still renders: orbit angle (rad), height, distance, look-at height. */
-export interface CityView {
-  a: number;
-  h: number;
-  d: number;
-  y?: number;
-}
+/** Builds the city inside `host`. It is drawn on the site's shared frame loop, and only while `run(true)`. */
+function createCity(host: HTMLElement) {
+  const still = prefersReducedMotion();
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.setPixelRatio(Math.min(1.6, Math.max(1, window.devicePixelRatio || 1)));
+  const canvas = renderer.domElement;
+  canvas.className = 'block';
+  host.appendChild(canvas);
 
-function Orbit({ still, view }: { still: boolean; view?: CityView }) {
-  useFrame(({ camera, clock }) => {
-    if (view) {
-      camera.position.set(Math.cos(view.a) * view.d, view.h, Math.sin(view.a) * view.d);
-      camera.lookAt(0, view.y ?? 0.9, 0);
-      return;
-    }
-    const a = (still ? 0 : clock.elapsedTime * 0.1) + 0.8;
+  const scene = new Scene();
+  scene.fog = new Fog('#070b14', 16, 34);
+  const camera = new PerspectiveCamera(38, 1, 0.1, 80);
+  const ground = new Mesh(new PlaneGeometry(60, 60), new MeshBasicMaterial({ color: '#060a12' }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.01;
+  const grid = new GridHelper(30, 24, '#1d4a58', '#0f1e2a');
+  grid.position.y = 0.005;
+  scene.add(ground, grid);
+  const animate: Animate[] = [
+    addBuildings(scene),
+    addTraffic(scene),
+    addPulse(scene, { x: -2.5, z: -2.5, color: '#5fe3c0' }),
+    addPulse(scene, { x: 3.75, z: 1.25, color: '#7aa2ff', speed: 0.8 }),
+    addPulse(scene, { x: CITY.alert.x, z: CITY.alert.z, top: CITY.alert.h, color: '#ff5d5d', speed: 1.6, alert: true }),
+  ];
+
+  let time = still ? 2 : 0;
+  const draw = () => {
+    const a = (still ? 0 : time * 0.1) + 0.8;
     camera.position.set(Math.cos(a) * 13.5, 8.6, Math.sin(a) * 13.5);
     camera.lookAt(0, 0.9, 0);
+    animate.forEach((fn) => fn(time));
+    renderer.render(scene, camera);
+  };
+
+  let ready = false;
+  let wanted = false;
+  let gone = false;
+  let off: (() => void) | null = null;
+  const update = () => {
+    const go = ready && wanted && !still;
+    if (go && !off)
+      off = addTick((_t, dt) => {
+        time += dt;
+        draw();
+      });
+    else if (!go && off) {
+      off();
+      off = null;
+    }
+  };
+
+  const fit = () => {
+    const w = host.clientWidth;
+    const h = host.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    if (ready) draw(); // resizing wipes the canvas
+  };
+  const ro = new ResizeObserver(fit);
+  ro.observe(host);
+  fit();
+
+  // the driver builds the shaders in the background; the page keeps running meanwhile
+  renderer.compileAsync(scene, camera).then(() => {
+    if (gone) return;
+    ready = true;
+    draw();
+    update();
   });
-  return null;
+
+  return {
+    run(on: boolean) {
+      wanted = on;
+      update();
+    },
+    dispose() {
+      gone = true;
+      off?.();
+      ro.disconnect();
+      scene.traverse((n) => {
+        if (n instanceof InstancedMesh) n.dispose();
+        const m = n as Mesh;
+        m.geometry?.dispose();
+        (m.material as Material | undefined)?.dispose();
+      });
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+    },
+  };
 }
 
-export default function CityScene({ active, view, dpr }: { active: boolean; view?: CityView; dpr?: number }) {
-  const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
-  return (
-    <Canvas
-      frameloop={active ? 'always' : 'never'}
-      dpr={dpr ?? [1, 1.6]}
-      camera={{ position: [10, 8, 10], fov: 38, near: 0.1, far: 80 }}
-      gl={{ antialias: true, alpha: true, preserveDrawingBuffer: !!view }}
-    >
-      <fog attach="fog" args={['#070b14', 16, 34]} />
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
-        <planeGeometry args={[60, 60]} />
-        <meshBasicMaterial color="#060a12" />
-      </mesh>
-      <gridHelper args={[30, 24, '#1d4a58', '#0f1e2a']} position-y={0.005} />
-      <Buildings />
-      <Traffic still={still} />
-      <Pulse x={-2.5} z={-2.5} color="#5fe3c0" />
-      <Pulse x={3.75} z={1.25} color="#7aa2ff" speed={0.8} />
-      <Pulse x={CITY.alert.x} z={CITY.alert.z} top={CITY.alert.h} color="#ff5d5d" speed={1.6} alert />
-      <Orbit still={still} view={view} />
-    </Canvas>
-  );
+export default function CityScene({ active }: { active: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
+  const city = useRef<ReturnType<typeof createCity> | null>(null);
+  useEffect(() => {
+    if (!host.current) return;
+    try {
+      city.current = createCity(host.current);
+    } catch {
+      return; // no WebGL: the soft glow behind the city stays
+    }
+    return () => {
+      city.current?.dispose();
+      city.current = null;
+    };
+  }, []);
+  useEffect(() => city.current?.run(active), [active]);
+  return <div ref={host} className="absolute inset-0 overflow-hidden" />;
 }

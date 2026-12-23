@@ -8,14 +8,6 @@ export default defineConfig({
   server: { port: 5180, strictPort: true },
   preview: { port: 4180, strictPort: true },
   build: {
-    chunkSizeWarningLimit: 1200,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          three: ['three', '@react-three/fiber'],
-          motion: ['framer-motion'],
-        },
-      },
-    },
+    chunkSizeWarningLimit: 600, // three.js, loaded only with the 3D city
   },
 });

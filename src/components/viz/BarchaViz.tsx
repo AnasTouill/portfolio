@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useInView } from 'framer-motion';
+import { AnimatePresence, m, useInView } from 'framer-motion';
 import { Bot, CreditCard, Handshake, ImagePlus, Mic, ScanFace } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -89,7 +89,7 @@ export default function BarchaViz() {
 
       <div className="absolute left-4 right-4 top-4 sm:right-auto sm:w-[270px]">
         <AnimatePresence mode="wait">
-          <motion.div
+          <m.div
             key={A.title}
             className="rounded-2xl rounded-tl-sm border border-white/10 bg-ink-850/90 p-3 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.8)]"
             initial={{ opacity: 0, y: 10, scale: 0.97 }}
@@ -102,7 +102,7 @@ export default function BarchaViz() {
             </div>
             <p className="mt-1.5 text-sm text-white/80">{A.line}</p>
             <p className="mt-1 font-mono text-[10px] text-white/55">Groq LLaMA 3.3 · Claude</p>
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
 

@@ -1,4 +1,4 @@
-import { MotionConfig, useReducedMotion } from 'framer-motion';
+import { LazyMotion, MotionConfig, useReducedMotion } from 'framer-motion';
 import { useEffect } from 'react';
 import About from './components/About';
 import AinMizu from './components/AinMizu';
@@ -16,6 +16,8 @@ import Skills from './components/Skills';
 import { useSectionWatch } from './components/ui';
 import { stageAtLeast, subscribe } from './lib/sceneState';
 import { initSmoothScroll, scrollToId } from './lib/smoothScroll';
+
+const motionFeatures = () => import('./lib/motionFeatures').then((f) => f.default);
 
 export default function App() {
   const reduced = useReducedMotion() ?? false;
@@ -56,34 +58,36 @@ export default function App() {
   }, []);
 
   return (
-    <MotionConfig reducedMotion="user">
-      <a href="#about" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-ink-950">
-        Skip to content
-      </a>
+    <LazyMotion features={motionFeatures} strict>
+      <MotionConfig reducedMotion="user">
+        <a href="#about" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-ink-950">
+          Skip to content
+        </a>
 
-      <div className="bg-aurora pointer-events-none fixed inset-0 z-0" aria-hidden />
-      <SceneBoundary>
-        <CosmosCanvas reduced={reduced} />
-      </SceneBoundary>
-      <div className="grain pointer-events-none fixed inset-0 z-[2]" aria-hidden />
-      <CursorGlow />
-      <ScrollProgress />
-      <Preloader />
+        <div className="bg-aurora pointer-events-none fixed inset-0 z-0" aria-hidden />
+        <SceneBoundary>
+          <CosmosCanvas reduced={reduced} />
+        </SceneBoundary>
+        <div className="grain pointer-events-none fixed inset-0 z-[2]" aria-hidden />
+        <CursorGlow />
+        <ScrollProgress />
+        <Preloader />
 
-      <Nav />
-      <main id="main" className="relative z-10">
-        <Hero />
-        <Marquee />
-        <About />
-        <AinMizu />
-        <Projects />
-        <Experience />
-        <Skills />
-        <Awards />
-        <Contact />
-      </main>
-      <Footer />
-      <Hud />
-    </MotionConfig>
+        <Nav />
+        <main id="main" className="relative z-10">
+          <Hero />
+          <Marquee />
+          <About />
+          <AinMizu />
+          <Projects />
+          <Experience />
+          <Skills />
+          <Awards />
+          <Contact />
+        </main>
+        <Footer />
+        <Hud />
+      </MotionConfig>
+    </LazyMotion>
   );
 }

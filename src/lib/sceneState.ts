@@ -39,6 +39,8 @@ export const sceneState = {
   /** dominant particle formation index, shown in the HUD */
   formation: 0,
   particles: 0,
+  /** the background keeps its last frame (a project window covers it) */
+  paused: false,
   pointer: { x: 0, y: 0, active: false },
 };
 

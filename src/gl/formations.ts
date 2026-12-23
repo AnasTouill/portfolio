@@ -7,7 +7,7 @@ import { gaussian, mulberry32 } from '../lib/rng';
  * The particle order is shuffled at the end, so any prefix (drawArrays with a smaller count) is an
  * even sample of every formation: the renderer can thin the cloud on slow devices without holes.
  */
-export const FORMATION_COUNT = 5;
+const FORMATION_COUNT = 5;
 
 type RGB = [number, number, number];
 const hex = (h: string): RGB => [

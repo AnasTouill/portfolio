@@ -218,8 +218,36 @@ html {
   -webkit-mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
 }
 
+/* project window: full screen on phones, a window from tablets up. On desktop its size only depends
+   on the screen, so switching tabs or projects never makes it jump. */
+.project-window {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+}
+@media (min-width: 640px) {
+  .project-window {
+    width: min(94vw, 760px);
+    height: auto;
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
+  }
+}
+@media (min-width: 1024px) {
+  .project-window {
+    width: min(1240px, 94vw, 172vh);
+    height: min(690px, 94vh, 62vw);
+  }
+}
+.window-btn {
+  @apply grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-white/[0.05] text-white/85 transition-colors duration-200 hover:border-white/35 hover:bg-white/15 hover:text-white;
+}
+
 /* project galleries */
-.thin-x {
+.no-bar {
+  scrollbar-width: none; /* the strip follows the current picture on its own */
+}
+.thin-y {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }

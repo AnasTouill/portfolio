@@ -1,4 +1,4 @@
-import { animate, motion, useInView, useReducedMotion, useSpring } from 'framer-motion';
+import { m, useReducedMotion, useSpring } from 'framer-motion';
 import { Children, cloneElement, Fragment, isValidElement, useEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { viewport } from '../lib/layout';
 import { bezier, DUR, EASE, prefersReducedMotion, STAGGER } from '../lib/motion';
@@ -282,7 +282,7 @@ export function Magnetic({ children, strength = 0.28, className }: { children: R
   const y = useSpring(0, { stiffness: 220, damping: 16, mass: 0.4 });
   const reduce = useReducedMotion();
   return (
-    <motion.div
+    <m.div
       ref={ref}
       className={`inline-block ${className ?? ''}`}
       style={{ x, y }}
@@ -303,7 +303,7 @@ export function Magnetic({ children, strength = 0.28, className }: { children: R
       }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -317,7 +317,7 @@ export function TiltCard({ children, className, max = 7 }: { children: ReactNode
   const ry = useSpring(0, { stiffness: 140, damping: 18 });
   const reduce = useReducedMotion();
   return (
-    <motion.div
+    <m.div
       ref={ref}
       className={`tilt-card ${className ?? ''}`}
       style={{ rotateX: rx, rotateY: ry, transformPerspective: 1100 }}
@@ -349,25 +349,39 @@ export function TiltCard({ children, className, max = 7 }: { children: ReactNode
     >
       {children}
       <div ref={light} className="spotlight" aria-hidden />
-    </motion.div>
+    </m.div>
   );
 }
 
 /** Number that counts up the first time it is seen. */
 export function Counter({ to, prefix = '', suffix = '', duration = 1.8 }: { to: number; prefix?: string; suffix?: string; duration?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: '-10% 0px' });
   useEffect(() => {
-    if (!inView) return;
-    const controls = animate(0, to, {
-      duration,
-      ease: EASE.out,
-      onUpdate: (v) => {
-        if (ref.current) ref.current.textContent = `${prefix}${Math.round(v)}${suffix}`;
+    const el = ref.current;
+    if (!el || prefersReducedMotion()) return;
+    let off: (() => void) | null = null;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        let k = 0;
+        let shown = -1;
+        off = addTick((_t, dt) => {
+          k = Math.min(1, k + dt / duration);
+          const v = Math.round(to * (1 - (1 - k) ** 4)); // quick start, long soft landing
+          if (v !== shown) el.textContent = `${prefix}${(shown = v)}${suffix}`;
+          if (k === 1) off?.();
+        }, ORDER.dom);
       },
-    });
-    return () => controls.stop();
-  }, [inView, to, prefix, suffix, duration]);
+      { rootMargin: '-10% 0px' },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      off?.();
+      el.textContent = `${prefix}${to}${suffix}`;
+    };
+  }, [to, prefix, suffix, duration]);
   return (
     <span ref={ref}>
       {prefix}
